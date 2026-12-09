@@ -22,30 +22,49 @@ should read as if written by the maintainer.
 ```
 custom_components/ha_bom_australia/
 ├── __init__.py       # setup/unload, BomDataUpdateCoordinator, config entry migration
-├── config_flow.py    # ConfigFlow + BomOptionsFlow (location search, entity selection)
+├── config_flow.py    # ConfigFlow + BomOptionsFlow (name/postcode search, entity selection)
 ├── const.py          # DOMAIN, CONF_* keys, condition/icon maps, SensorEntityDescriptions
 ├── weather.py        # WeatherBase -> BomWeather
-├── sensor.py         # SensorBase -> Observation/Forecast/NowLater/Warnings sensors
+├── sensor.py         # SensorBase -> Observation/Forecast/Warnings sensors
 ├── binary_sensor.py  # BomWarningSensor
 └── PyBoM/            # self-contained BOM API client (no external SDK)
-    ├── collector.py  # Collector: fetches and reshapes the five endpoints
-    ├── const.py      # URLs, MAP_MDI_ICON, MAP_UV, apply_day_night()
-    └── helpers.py    # flatten_dict, geohash_encode
+    ├── collector.py  # Collector + search_locations/resolve_place; fetches the website API
+    ├── const.py      # URLs, USER_AGENT, grid_cell(), icon_descriptor(), uv_category(), maps
+    └── helpers.py    # pure transforms (build_observations/daily/hourly/warnings), rain_chunks
 ```
 
-`api doc/` holds notes on the upstream BOM API. There is no test suite.
+`api doc/NEW_API.md` documents the current `api.bom.gov.au` website API this
+integration targets (the old `api.weather.bom.gov.au/v1` geohash API was retired
+in December 2026 and now returns 403). There is no test suite; the pure
+transforms in `PyBoM/helpers.py` are kept free of HA/aiohttp so they can be
+validated against captured JSON responses.
 
 ## How it works
 
 - **Config flow only** — no YAML. `CONFIG_SCHEMA` is `config_entry_only_config_schema`.
-  Config entries are at version 2; `async_migrate_entry` upgrades v1's
-  `forecasts_basename` to `weather_name`.
+  Config entries are at version 3; `async_migrate_entry` upgrades v1's
+  `forecasts_basename` to `weather_name` (→v2) and derives the forecast grid
+  cell from the coordinate (→v3). A migrated entry has no `place_id`;
+  `async_setup_entry` calls `_ensure_resolved` to look it up from the saved
+  location name (nearest candidate), or raises a reconfigure Repair.
+- **Four identifiers replace the geohash.** A location resolves (via
+  `resolve_place`) to a `place_id`, a forecast grid cell (`grid_x`/`grid_y`), a
+  `bom_stn_num` station and a set of `aac` area codes, all cached on the config
+  entry. Observations need the station; forecast text and fire danger need the
+  aacs; forecasts need the grid cell; warnings use the coordinate. There is no
+  working reverse-geocode, so the config flow is name/postcode search only.
 - `BomDataUpdateCoordinator` polls every 5 minutes with a 60-second debouncer.
-  One `Collector.async_update()` hits all five BOM endpoints per cycle
-  (`locations`, `observations`, `forecasts/daily`, `forecasts/hourly`, `warnings`).
-- `Collector._fetch_with_retry` retries 3 times with exponential backoff and
-  falls back to a per-endpoint in-memory cache, so a BOM outage degrades rather
-  than blanking entities.
+  One `Collector.async_update()` fetches observations, `forecasts/daily`,
+  `forecasts/texts`, `forecasts/astro`, `forecasts/1hourly`, `forecasts/3hourly`
+  and `warnings/list`, then reshapes them (via the `build_*` transforms) into the
+  same internal `{"metadata": ..., "data": ...}` envelopes the entities read, so
+  the platforms were left almost untouched. Hourly = `1hourly` joined with
+  `3hourly` (temp/wind in one, rain/icon in the other); daily = the grid daily
+  merged with `texts` and `astro` by date.
+- `Collector._fetch` retries 3 times with exponential backoff, rejects a
+  CDN-stale response (older `meta.issue_time_utc` than one already seen) and
+  falls back to a per-endpoint in-memory cache (≤24h), so a BOM outage degrades
+  rather than blanking entities.
 - Entity ids come from each entity's name, e.g.
   `sensor.bom_<name>_<forecast>_<day>` (day last; weather cards rely on it).
   Unique ids come from `entity_prefix`, via the helpers in `const.py`. Never
@@ -57,18 +76,26 @@ custom_components/ha_bom_australia/
 
 - **BOM returns `null` constantly.** `temp_min`, `temp_max`, `fire_danger` and
   `fire_danger_category` for today are persisted to a HA `Store` and restored
-  when the API omits them. Guard every field read; assume nothing is present.
-- **The daily forecast's last day is partial** (only an overnight min, with
-  `temp_max` and icon fields null). It is dropped so the weather card shows
-  complete days only.
+  when the API omits them. Day 0's `temp_min_cel` is normally absent (the
+  overnight min has passed) — this is why the persistence exists. Guard every
+  field read; assume nothing is present.
+- **The website API is bot-managed.** `api.bom.gov.au` sits behind Akamai; the
+  default curl/python User-Agent gets a 404 HTML block page, and a User-Agent
+  containing a URL (`+https://...`) is *also* blocked. `USER_AGENT` in
+  `PyBoM/const.py` is a plain token for this reason. `warnings/list` rejects a
+  coordinate with more than 2 decimal places.
 - **`sunny` vs `clear`** — BOM reports the same clear sky as `sunny` by day and
-  `clear` by night. `apply_day_night()` in `PyBoM/const.py` reconciles the
-  descriptor; icons regress here if it's bypassed.
-- **Geohash length is inconsistent.** `observations` and `forecasts/hourly`
-  require exactly 6 characters, while daily and warnings accept 6 or 7. BOM's
-  postcode search returns 7, so `Collector` truncates to 6.
+  `clear` by night. The website API gives a numeric `icon_code`;
+  `icon_descriptor()` maps it to a descriptor and `apply_day_night()` (both in
+  `PyBoM/const.py`) reconciles the day/night form. For the hourly forecast the
+  day/night state is derived from the astro sun times.
+- **Fire danger and worded text moved to `forecasts/texts`** (keyed by `aac`),
+  separate from the grid daily forecast; UV category is no longer a field and is
+  bucketed locally by `uv_category()`. The daily forecast is built by merging
+  `daily`, `texts` (one fewer day) and `astro` **by date**, never by index.
 - Icon descriptors map through `MAP_MDI_ICON` (Material icons) *and*
-  `MAP_CONDITION` (HA weather states). A new BOM descriptor needs both.
+  `MAP_CONDITION` (HA weather states). A new BOM `icon_code` needs an entry in
+  `MAP_ICON_CODE` plus matching descriptors in both those maps.
 
 ## Versioning and releases
 

@@ -247,6 +247,30 @@ class WeatherBase(WeatherEntity):
         return None
 
     @property
+    def native_pressure(self) -> float | None:
+        """Return the mean-sea-level pressure."""
+        if self.collector.observations_data and "data" in self.collector.observations_data:
+            return self.collector.observations_data["data"].get("pressure")
+        return None
+
+    @property
+    def native_pressure_unit(self) -> str:
+        """Return the unit of measurement for pressure."""
+        return UnitOfPressure.HPA
+
+    @property
+    def native_visibility(self) -> float | None:
+        """Return the visibility."""
+        if self.collector.observations_data and "data" in self.collector.observations_data:
+            return self.collector.observations_data["data"].get("visibility")
+        return None
+
+    @property
+    def native_visibility_unit(self) -> str:
+        """Return the unit of measurement for visibility."""
+        return UnitOfLength.KILOMETERS
+
+    @property
     def uv_index(self) -> float | None:
         """Return the UV index from today's forecast."""
         if self.collector.daily_forecasts_data and "data" in self.collector.daily_forecasts_data:
@@ -316,10 +340,6 @@ class BomWeather(WeatherBase):
                     attrs["sunrise"] = today.get("astronomical_sunrise_time")
                     attrs["sunset"] = today.get("astronomical_sunset_time")
                     attrs["extended_text"] = today.get("extended_text")
-                    attrs["now_label"] = today.get("now_label")
-                    attrs["now_temp"] = today.get("temp_now")
-                    attrs["later_label"] = today.get("later_label")
-                    attrs["later_temp"] = today.get("temp_later")
 
                     # Add short text forecast with punctuation removed
                     short_text = today.get("short_text")
