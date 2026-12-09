@@ -17,7 +17,7 @@ The site also exposes `/products` (raw text bulletins) and a large `/mapping` tr
 
 > Undocumented and unsupported. Everything below was derived by observing the
 > traffic of www.bom.gov.au and probing the endpoints directly.
-> Last verified **10 September 2026 (AEST)**.
+> Last verified **10 December 2026 (AEST)**.
 
 ---
 
@@ -64,6 +64,8 @@ different identifiers are used, and one endpoint (`places/details`) maps between
 
 The normal bootstrap for an integration is: **autocomplete → place details → cache
 the grid cell, station number and aacs**, then poll the data endpoints with those.
+Starting from a coordinate instead of a name, a single **`places/search` by
+coordinate** returns all four at once (§3.3).
 
 ---
 
@@ -186,41 +188,104 @@ Response (abridged):
 The various `aac` values are what `forecasts/texts`, `forecasts/tidal` and
 `warnings/list` expect.
 
-### 3.3 Reverse lookup by coordinate — not usable
+### 3.3 Reverse lookup by coordinate — the one-shot bootstrap
 
-`GET /locations/places/search` exists and takes `coordinate`, `filter`, `radius`,
-`website-sort`, `website-filter`, `nearby_limit`. **The accepted format of
-`coordinate` could not be determined** — `lon,lat`, `lat,lon`, space-separated,
-semicolon-separated, WKT `POINT(…)` and a 4-number bbox all return
-`422 DMP-E-0001 "Invalid coordinates"`. The site declares the endpoint but never
-calls it (its "Use location" button resolves through autocomplete instead).
+```
+GET /locations/places/search
+```
 
-Note the parameter is `coordinate` on the way in but the validator reports it as
-`coordinates`; supplying the plural spelling instead gets
-`400 "Required parameter 'coordinate' is not present."`, so the mismatch is
-internal and not a way in.
+This resolves a coordinate to the nearest place **and**, with the right `filter`,
+returns that place's station and aacs in the same response. It is the endpoint
+behind the homepage "Use location" button, and for a coordinate-first client (an
+integration that already knows the user's latitude/longitude) it replaces the
+autocomplete → details pair with a single call.
 
-**Working around it.** Nothing here needs the endpoint if all you want is a
-forecast, because the forecast grid cell is a plain affine function of the
-coordinate. Fitting the ten capitals and large towns gives:
+| Param | Req | Notes |
+|---|---|---|
+| `coordinate` | yes | A **quoted** `longitude,latitude` string — see the format note below |
+| `filter` | no | Same grammar as place details. `nearby_type:bom_stn` makes the response carry the nearest station(s) |
+| `radius` | no | Metres, for the nearby-station search. Site uses `100000` |
+| `nearby_limit` | no | Max nearby stations. Site uses `10` |
+| `website-sort` | no | `true` |
+| `website-filter` | no | Declared; not needed |
+
+**The `coordinate` format is strict**, which is why it reads as undocumented until
+you have an exact example to copy:
+
+- The value is `longitude,latitude` — **longitude first**, comma-separated.
+- The value must be **wrapped in literal double-quotes**, and those quote
+  characters are themselves part of the query value (so on the wire it is
+  `coordinate=%22<lon>%2C<lat>%22`). An unquoted value, `latitude,longitude`
+  order, or a space separator each return `422 DMP-E-0001 "Invalid coordinates"`.
+- Decimal precision is free: 2 dp through full precision all return `200`. But the
+  endpoint returns the **nearest feature**, so a coarse coordinate can snap to a
+  different place — or even to a `bom_stn` instead of a locality. Pass full
+  precision (the site itself sends 3 dp) to land on a stable locality `place_id`.
+
+The parameter is named `coordinate` going in but the validator reports it as
+`coordinates`; supplying the plural spelling gets
+`400 "Required parameter 'coordinate' is not present."` instead.
+
+```bash
+curl 'https://api.bom.gov.au/apikey/v1/locations/places/search?coordinate=%22151.2048%2C-33.8593%22&filter=nearby_type%3Abom_stn&radius=100000&nearby_limit=10&website-sort=true'
+```
+
+```json
+{
+  "coordinate_information": {
+    "gridcells": { "forecast": { "x": 658, "y": 223 } },
+    "timezone": "Australia/Sydney"
+  },
+  "place": {
+    "id": "bnsw_pt131",
+    "name": "Sydney",
+    "state": "NSW",
+    "coordinate": { "longitude": 151.2048, "latitude": -33.8593 },
+    "gridcells": { "forecast": { "x": 658, "y": 223 } },
+    "timezone": "Australia/Sydney",
+    "postcode": { "name": "2000", "description": null },
+    "type": "place",
+    "distance": 0,
+    "feature_code": "place",
+    "is_alpine": false,
+    "location_hierarchy": { "… identical shape to place details (§3.2) …": "…",
+      "nearest": { "id": "66214", "type": "bom_stn", "…": "…" },
+      "precis_fcst":    { "aac": "NSW_PT131" },
+      "fire_district":  { "aac": "NSW_FW004" },
+      "tidal_location": { "aac": "NSW_TP007" } }
+  }
+}
+```
+
+So a single coordinate call yields every identifier an integration caches:
+
+- `coordinate_information.gridcells.forecast` — the grid cell **for the exact
+  coordinate you passed** (use this for `/forecasts/*`, not `place.gridcells`,
+  which is the matched place's cell and may differ by a cell).
+- `place.id` — the `place_id` (for `/forecasts/daily-list`, and re-resolvable via
+  `/locations/places/details`).
+- `place.location_hierarchy.nearest.id` — the `bom_stn_num` for observations
+  (present because of `filter=nearby_type:bom_stn`).
+- `place.location_hierarchy.*.aac` — the aacs for `/forecasts/texts`,
+  `/forecasts/tidal` and `/warnings/list`.
+- `coordinate_information.timezone` / `place.timezone` — the IANA zone the
+  forecast endpoints require.
+
+**Forecast-only without any call.** If all you want is the grid forecast and you
+would rather not make a network round-trip to resolve it, the forecast grid cell
+is also a plain affine function of the coordinate:
 
 ```python
 x = round((longitude - 111.9967) / 0.0595964)
 y = round((latitude   + 44.9902) / 0.0499699)
 ```
 
-That reproduces the `gridcells.forecast` returned by autocomplete for all ten
-test points exactly (Sydney, Parramatta, Melbourne, Brisbane, Perth, Hobart,
-Darwin, Adelaide, Cairns, Broome), and the latitude constants are recognisably
-0.05° from 45°S. It is a regression fit against a small sample, not a published
-constant: validate it more widely before relying on it, and note that being one
-cell out is a ~6 km error.
-
-This gets you `/forecasts/daily`, `/forecasts/1hourly` and `/forecasts/3hourly`
-from a bare coordinate, and `/warnings/list?area_type=coordinate` already takes
-one directly. It does **not** give you a `bom_stn_num` for observations or the
-aacs for `/forecasts/texts` — those still require a `place_id`, so a
-coordinate-only bootstrap cannot reach observations, precis text or fire danger.
+That reproduces the `gridcells.forecast` returned by autocomplete for ten test
+points exactly (Sydney, Parramatta, Melbourne, Brisbane, Perth, Hobart, Darwin,
+Adelaide, Cairns, Broome), and the latitude constants are recognisably 0.05° from
+45°S. It is a regression fit against a small sample, not a published constant, and
+being one cell out is a ~6 km error — prefer `coordinate_information.gridcells`
+from the search call when you can afford the request.
 
 One more location endpoint is declared in the front-end bundle and could not be
 made to work: `/locations/places/exists` is routed but returns `422` for every
@@ -906,6 +971,14 @@ curl "$BASE/locations/places/details/place/bnsw_pt131?filter=nearby_type%3Abom_s
 #    -> location_hierarchy.precis_fcst.aac = NSW_PT131
 #    -> location_hierarchy.tidal_location.aac = NSW_TP007
 
+# 1+2 alternative: starting from a coordinate, one call gives all of the above
+#    (note the quoted "lon,lat" value, URL-encoded as %22...%22)
+curl "$BASE/locations/places/search?coordinate=%22151.2048%2C-33.8593%22&filter=nearby_type%3Abom_stn&radius=100000&nearby_limit=10&website-sort=true"
+#    -> coordinate_information.gridcells.forecast = 658/223   (grid cell of the point)
+#    -> place.id = bnsw_pt131
+#    -> place.location_hierarchy.nearest.id = 66214
+#    -> place.location_hierarchy.precis_fcst.aac = NSW_PT131
+
 # 3. current conditions
 curl "$BASE/observations/latest/66214/atm/surf_air?include_qc_results=false"
 
@@ -935,7 +1008,7 @@ Cache steps 1–2 permanently per configured location; only steps 3–8 need pol
 
 | Old | New |
 |---|---|
-| `GET /locations?search={lat},{lon}` | `GET /locations/places/autocomplete?name=…` (no working coordinate lookup — see §3.3) |
+| `GET /locations?search={lat},{lon}` | `GET /locations/places/search?coordinate="{lon},{lat}"&filter=nearby_type:bom_stn&radius=100000` — one call for grid cell, station and aacs (§3.3) |
 | `GET /locations?search={postcode}` | `GET /locations/places/autocomplete?name={postcode}` |
 | `GET /locations/{geohash}` | `GET /locations/places/details/place/{place_id}` |
 | `GET /locations/{geohash}/observations` | `GET /observations/latest/{bom_stn_num}/atm/surf_air?include_qc_results=false` |
@@ -949,7 +1022,9 @@ Cache steps 1–2 permanently per configured location; only steps 3–8 need pol
 
 Behavioural differences worth planning for:
 
-- **No geohash.** One identifier became four; `places/details` is the bridge.
+- **No geohash.** One identifier became four; `places/details` is the bridge from
+  a name, and `places/search` by coordinate (§3.3) is the bridge from a lat/long —
+  the latter returns all four identifiers in one call.
 - **No `data` / `metadata` envelope.** Responses use `meta` + `fcst`, or bare
   `stn` + `obs`.
 - **Forecast and observation are decoupled.** The old API gave you observations
