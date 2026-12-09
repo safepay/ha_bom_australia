@@ -52,7 +52,6 @@ async def async_setup_entry(
         CONF_WEATHER_NAME, config_entry.data.get(CONF_WEATHER_NAME, "Home")
     )
 
-    # Get entity prefix from config, fallback to default based on location name
     entity_prefix = config_entry.options.get(
         CONF_ENTITY_PREFIX,
         config_entry.data.get(
@@ -61,7 +60,6 @@ async def async_setup_entry(
         )
     )
 
-    # Create a single comprehensive weather entity that supports both daily and hourly forecasts
     new_entities.append(BomWeather(hass_data, location_name, entity_prefix))
 
     if new_entities:
@@ -329,7 +327,6 @@ class BomWeather(WeatherBase):
         try:
             attrs = {}
 
-            # Add station data
             if self.collector.observations_data and "data" in self.collector.observations_data:
                 obs_data = self.collector.observations_data["data"]
                 station = obs_data.get("station")
@@ -337,7 +334,7 @@ class BomWeather(WeatherBase):
                     attrs["station_name"] = station.get("name")
                     attrs["station_id"] = station.get("bom_id")
 
-            # Add today's forecast data (supplementary information not in standard weather properties)
+            # Supplementary forecast fields not covered by the standard weather properties.
             if self.collector.daily_forecasts_data and "data" in self.collector.daily_forecasts_data:
                 if len(self.collector.daily_forecasts_data["data"]) > 0:
                     today = self.collector.daily_forecasts_data["data"][0]
@@ -349,13 +346,10 @@ class BomWeather(WeatherBase):
                     attrs["sunset"] = today.get("astronomical_sunset_time")
                     attrs["extended_text"] = today.get("extended_text")
 
-                    # Add short text forecast with punctuation removed
                     short_text = today.get("short_text")
                     if short_text:
-                        # Remove trailing punctuation (periods, etc.)
                         attrs["short_text"] = short_text.rstrip(".!,;:")
 
-            # Add warning count
             if self.collector.warnings_data and "data" in self.collector.warnings_data:
                 attrs["warning_count"] = len(self.collector.warnings_data["data"])
 
