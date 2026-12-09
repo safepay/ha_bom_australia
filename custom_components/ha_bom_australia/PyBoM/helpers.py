@@ -505,6 +505,7 @@ def build_hourly(
                     "time": entry.get("time_utc"),
                     "temp": _number(surf_air.get("temp_cel")),
                     "temp_feels_like": _number(surf_air.get("temp_apparent_cel")),
+                    "dew_point": _number(surf_air.get("temp_dew_pt_cel")),
                     "relative_humidity": _number(surf_air.get("hum_relative_percent")),
                     "wind_direction": _number(wind.get("dirn_10m_deg_t")),
                     "wind_speed_kilometre": round(speed_mps * _MPS_TO_KMH, 1)
@@ -521,6 +522,10 @@ def build_hourly(
                     "rain_amount_max": amount_max,
                     "rain_amount_range": amount_range,
                     "rain_chance": _number(block_precip.get("precip_any_probability_percent")),
+                    # Cloud cover shares the 3-hourly block with rain; it is the
+                    # only populated cloud figure the API has (the observation
+                    # cloud fields are null at every station).
+                    "cloud_cover": _number(block_sa.get("cloud_amt_avg_percent")),
                     # rain_chunks() groups the hourly entries into these blocks.
                     "next_three_hourly_forecast_period": block.get("end_time_utc"),
                 }
