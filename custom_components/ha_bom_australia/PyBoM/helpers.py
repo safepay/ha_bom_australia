@@ -368,7 +368,13 @@ def build_daily(
                 ((text_entry.get("atm") or {}).get("surf_air") or {}).get("weather")
             ) or {}
             day["short_text"] = weather.get("precis_text")
-            day["extended_text"] = weather.get("locality_text")
+            # The per-locality wording; BOM leaves it null at many (chiefly
+            # rural) localities, where the detailed forecast is carried by the
+            # district text instead. That is the same wording the website's
+            # location page shows, and it is present for the near days only.
+            day["extended_text"] = weather.get("locality_text") or weather.get(
+                "public_district_text"
+            )
             rating = (
                 (
                     ((text_entry.get("terr") or {}).get("surf_land") or {}).get(
