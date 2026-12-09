@@ -74,8 +74,7 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     _LOGGER.debug("Migrating from version %s", config_entry.version)
 
     if config_entry.version == 1:
-        # Migrate from v1 to v2
-        # Old v1 used forecasts_basename, new v2 uses weather_name
+        # v1 used forecasts_basename; v2 uses weather_name.
         new = {**config_entry.data}
         if "forecasts_basename" in new:
             new[CONF_WEATHER_NAME] = config_entry.data["forecasts_basename"]
@@ -263,7 +262,7 @@ def _configured_unique_ids(entry: ConfigEntry) -> set[tuple[str, str]]:
 
     if setting(CONF_FORECASTS_CREATE) is True:
         forecast_days = setting(CONF_FORECASTS_DAYS, [])
-        # Handle legacy integer format
+        # Legacy: an older config stored the day count as a plain int.
         if isinstance(forecast_days, int):
             forecast_days = list(range(0, forecast_days + 1))
         elif not isinstance(forecast_days, list):
@@ -300,7 +299,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entities_to_keep = _configured_unique_ids(entry)
     _LOGGER.debug("Keeping %s", sorted(entities_to_keep))
 
-    # remove any entities that are not configured
     entity_registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
         if (entity.domain, entity.unique_id) not in entities_to_keep:
@@ -358,10 +356,8 @@ class BomDataUpdateCoordinator(DataUpdateCoordinator):
 
     async def _async_update_with_persistence(self) -> None:
         """Update data and handle temperature and fire danger persistence."""
-        # Call the original update method
         await self.collector.async_update()
 
-        # After update, handle temperature and fire danger persistence for today's forecast
         if (
             self.collector.daily_forecasts_data
             and "data" in self.collector.daily_forecasts_data
@@ -370,7 +366,7 @@ class BomDataUpdateCoordinator(DataUpdateCoordinator):
             today = self.collector.daily_forecasts_data["data"][0]
             temps_changed = False
 
-            # If API returned null but we have saved values, use them
+            # BOM sends null for these constantly; restore the last good value.
             if today.get("temp_min") is None and self._last_valid_temps.get("temp_min") is not None:
                 today["temp_min"] = self._last_valid_temps["temp_min"]
                 _LOGGER.debug(
@@ -395,7 +391,6 @@ class BomDataUpdateCoordinator(DataUpdateCoordinator):
                     "Restored fire_danger_category from storage: %s", self._last_valid_temps["fire_danger_category"]
                 )
 
-            # Save valid temp values for future use
             if today.get("temp_min") is not None:
                 if self._last_valid_temps.get("temp_min") != today["temp_min"]:
                     self._last_valid_temps["temp_min"] = today["temp_min"]
@@ -416,7 +411,6 @@ class BomDataUpdateCoordinator(DataUpdateCoordinator):
                     self._last_valid_temps["fire_danger_category"] = today["fire_danger_category"]
                     temps_changed = True
 
-            # Persist to storage if changed
             if temps_changed:
                 await self.async_save_temps()
                 _LOGGER.debug("Saved updated temperatures and fire danger: %s", self._last_valid_temps)
