@@ -49,7 +49,7 @@ A comprehensive weather entity that combines both daily and hourly forecasts in 
 - Dew point (calculated)
 - UV index
 - 7-day daily forecasts
-- Hourly forecasts, including per-hour temperature, apparent temperature (feels like), dew point, humidity, cloud cover, wind speed/gust/bearing, UV index, and rain amount and probability
+- Hourly forecasts (temperature, dew point, cloud cover, humidity, wind, UV, rain)
 - Additional attributes: sunrise/sunset, fire danger, station information, warning count, short text forecast
 
 ### 2. Binary Sensors (Warnings)
