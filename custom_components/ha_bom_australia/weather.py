@@ -114,6 +114,8 @@ class WeatherBase(WeatherEntity):
                 templow=data.get("temp_min"),
                 native_precipitation=data.get("rain_amount_max"),
                 precipitation_probability=data.get("rain_chance"),
+                # BOM only issues the UV max for days 0-3; null thereafter.
+                uv_index=data.get("uv_max_index"),
             )
             for data in self.collector.daily_forecasts_data["data"]
             # BOM returns a trailing partial day beyond its 7-day horizon for which it
@@ -147,6 +149,9 @@ class WeatherBase(WeatherEntity):
                 humidity=data.get("relative_humidity"),
                 cloud_coverage=data.get("cloud_cover"),
                 uv_index=data.get("uv"),
+                # Derived per hour from the astro sun times in build_hourly; lets
+                # the card pick the day/night condition icon on its own.
+                is_daytime=(not data["is_night"]) if data.get("is_night") is not None else None,
             )
             for data in self.collector.hourly_forecasts_data["data"]
         ]
