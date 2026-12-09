@@ -47,7 +47,6 @@ from .const import (
     ATTR_API_FIRE_DANGER,
     ATTR_API_HOURS_UNTIL_RAIN,
     ATTR_API_NEXT_RAIN_AMOUNT,
-    DAY_INDEPENDENT_FORECAST_SENSORS,
     LAST_UPDATED_SENSOR,
     RAIN_EXPECTED_THRESHOLD_PERCENT,
     WARNINGS_SENSOR,
@@ -151,35 +150,19 @@ async def async_setup_entry(
                 if description is None:
                     # Still in the stored selection, but no longer a sensor type.
                     continue
-                if forecast in DAY_INDEPENDENT_FORECAST_SENSORS:
-                    # Describe the whole forecast rather than one day of it, so
-                    # they are created once, and their entity id carries no day
-                    # number. async_unload_entry reads the same list when it
-                    # prunes the registry, so the two agree on the id.
-                    if day == 0:
-                        new_entities.append(
-                            NowLaterSensor(
-                                hass_data,
-                                location_name,
-                                entity_prefix,
-                                forecast,
-                                description,
-                            )
-                        )
-                else:
-                    # Limit extended_text and fire_danger to 4 days (0-3) as API data is not available beyond that
-                    if forecast in [ATTR_API_EXTENDED_TEXT, ATTR_API_FIRE_DANGER] and day >= 4:
-                        continue
-                    new_entities.append(
-                        ForecastSensor(
-                            hass_data,
-                            location_name,
-                            entity_prefix,
-                            day,
-                            forecast,
-                            description,
-                        )
+                # Limit extended_text and fire_danger to 4 days (0-3) as API data is not available beyond that
+                if forecast in [ATTR_API_EXTENDED_TEXT, ATTR_API_FIRE_DANGER] and day >= 4:
+                    continue
+                new_entities.append(
+                    ForecastSensor(
+                        hass_data,
+                        location_name,
+                        entity_prefix,
+                        day,
+                        forecast,
+                        description,
                     )
+                )
 
     # Always create the data-freshness sensor: it reports on whatever was
     # fetched, so it is useful regardless of which sensors were selected.
@@ -467,39 +450,6 @@ class ForecastSensor(SensorBase):
     def name(self) -> str:
         """Return the name of the sensor."""
         return f"{self.location_name} {self.sensor_name.replace('_', ' ').title()} {self.day}"
-
-
-class NowLaterSensor(SensorBase):
-    """Representation of a BOM Forecast Sensor."""
-
-    def __init__(self, hass_data, location_name, entity_prefix, sensor_name, description: SensorEntityDescription,):
-        """Initialize the sensor."""
-        super().__init__(hass_data, location_name, entity_prefix, sensor_name, description, device_type="Forecast Sensors")
-
-    @property
-    def unique_id(self) -> str:
-        """Return Unique ID string."""
-        return entity_unique_id(self.entity_prefix, self.sensor_name)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the state attributes of the sensor."""
-        if not self.collector.daily_forecasts_data or "metadata" not in self.collector.daily_forecasts_data:
-            return {}
-        return dict(self.collector.daily_forecasts_data["metadata"])
-
-    @property
-    def native_value(self) -> Any:
-        """Return the value reported by the sensor."""
-        data = (self.collector.daily_forecasts_data or {}).get("data")
-        if not data:
-            return None
-        return data[0].get(self.sensor_name) if isinstance(data[0], dict) else None
-
-    @property
-    def name(self) -> str:
-        """Return the name of the sensor."""
-        return f"{self.location_name} {self.sensor_name.replace('_', ' ').title()}"
 
 
 class RainSensorBase(SensorBase):
