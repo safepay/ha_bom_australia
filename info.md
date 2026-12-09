@@ -18,7 +18,7 @@ This Home Assistant custom component uses the [Bureau of Meteorology (BOM)](http
 A comprehensive weather entity that combines both daily and hourly forecasts in a single view, including:
 - Current conditions (temperature, humidity, wind)
 - 7-day daily forecasts
-- Hourly forecasts
+- Hourly forecasts (temperature, apparent temperature, dew point, humidity, cloud cover, wind, UV index, rain amount and probability)
 - Additional attributes: UV index, sunrise/sunset, fire danger, feels like temperature, dew point, station information
 
 ### 2. Binary Sensors (Warnings)
