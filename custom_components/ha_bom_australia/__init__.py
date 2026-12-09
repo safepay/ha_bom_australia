@@ -39,6 +39,8 @@ from .const import (
     DOMAIN,
     FORECAST_SENSOR_TYPES,
     LAST_UPDATED_SENSOR,
+    MAX_NEAR_DAYS,
+    NEAR_DAYS_ONLY_FORECASTS,
     OBSERVATION_SENSOR_TYPES,
     UPDATE_LISTENER,
     WARNING_TYPES,
@@ -276,6 +278,11 @@ def _configured_unique_ids(entry: ConfigEntry) -> set[tuple[str, str]]:
                     keep.add(("sensor", entity_unique_id(entity_prefix, forecast)))
             else:
                 for day in forecast_days:
+                    # Mirror the sensor platform: elements BOM only issues for
+                    # days 0-3 are never created later, so they must not be kept
+                    # either, or an existing later-day entity escapes pruning.
+                    if forecast in NEAR_DAYS_ONLY_FORECASTS and day >= MAX_NEAR_DAYS:
+                        continue
                     keep.add(("sensor", forecast_unique_id(entity_prefix, day, forecast)))
 
     if setting(CONF_WARNINGS_CREATE, False):

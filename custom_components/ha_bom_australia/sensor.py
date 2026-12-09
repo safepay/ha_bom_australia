@@ -43,11 +43,11 @@ from .const import (
     OBSERVATION_SENSOR_TYPES,
     FORECAST_SENSOR_TYPES,
     ATTR_API_CONDITION,
-    ATTR_API_EXTENDED_TEXT,
-    ATTR_API_FIRE_DANGER,
     ATTR_API_HOURS_UNTIL_RAIN,
     ATTR_API_NEXT_RAIN_AMOUNT,
     LAST_UPDATED_SENSOR,
+    MAX_NEAR_DAYS,
+    NEAR_DAYS_ONLY_FORECASTS,
     RAIN_EXPECTED_THRESHOLD_PERCENT,
     WARNINGS_SENSOR,
     entity_unique_id,
@@ -150,8 +150,9 @@ async def async_setup_entry(
                 if description is None:
                     # Still in the stored selection, but no longer a sensor type.
                     continue
-                # Limit extended_text and fire_danger to 4 days (0-3) as API data is not available beyond that
-                if forecast in [ATTR_API_EXTENDED_TEXT, ATTR_API_FIRE_DANGER] and day >= 4:
+                # Some elements (worded text, fire danger, UV) are only issued
+                # for days 0-3; skip them beyond that so no empty sensor is made.
+                if forecast in NEAR_DAYS_ONLY_FORECASTS and day >= MAX_NEAR_DAYS:
                     continue
                 new_entities.append(
                     ForecastSensor(
