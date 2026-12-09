@@ -136,6 +136,8 @@ class WeatherBase(WeatherEntity):
             Forecast(
                 datetime=parse_iso_datetime(data["time"]).astimezone(tzinfo).replace(tzinfo=None).isoformat(),
                 native_temperature=data.get("temp"),
+                native_apparent_temperature=data.get("temp_feels_like"),
+                native_dew_point=data.get("dew_point"),
                 condition=MAP_CONDITION.get(data.get("icon_descriptor")),
                 native_precipitation=data.get("rain_amount_max"),
                 precipitation_probability=data.get("rain_chance"),
@@ -143,6 +145,7 @@ class WeatherBase(WeatherEntity):
                 native_wind_speed=data.get("wind_speed_kilometre"),
                 wind_gust_speed=data.get("wind_gust_speed_kilometre"),
                 humidity=data.get("relative_humidity"),
+                cloud_coverage=data.get("cloud_cover"),
                 uv_index=data.get("uv"),
             )
             for data in self.collector.hourly_forecasts_data["data"]
