@@ -29,7 +29,7 @@ custom_components/ha_bom_australia/
 ├── binary_sensor.py  # BomWarningSensor
 └── PyBoM/            # self-contained BOM API client (no external SDK)
     ├── collector.py  # Collector + search_locations/resolve_place; fetches the website API
-    ├── const.py      # URLs, USER_AGENT, grid_cell(), icon_descriptor(), uv_category(), maps
+    ├── const.py      # URLs, USER_AGENT, icon_descriptor(), uv_category(), maps
     └── helpers.py    # pure transforms (build_observations/daily/hourly/warnings), rain_chunks
 ```
 
@@ -43,16 +43,19 @@ validated against captured JSON responses.
 
 - **Config flow only** — no YAML. `CONFIG_SCHEMA` is `config_entry_only_config_schema`.
   Config entries are at version 3; `async_migrate_entry` upgrades v1's
-  `forecasts_basename` to `weather_name` (→v2) and derives the forecast grid
-  cell from the coordinate (→v3). A migrated entry has no `place_id`;
-  `async_setup_entry` calls `_ensure_resolved` to look it up from the saved
-  location name (nearest candidate), or raises a reconfigure Repair.
-- **Four identifiers replace the geohash.** A location resolves (via
-  `resolve_place`) to a `place_id`, a forecast grid cell (`grid_x`/`grid_y`), a
-  `bom_stn_num` station and a set of `aac` area codes, all cached on the config
-  entry. Observations need the station; forecast text and fire danger need the
-  aacs; forecasts need the grid cell; warnings use the coordinate. There is no
-  working reverse-geocode, so the config flow is name/postcode search only.
+  `forecasts_basename` to `weather_name` (→v2) and bumps v2→v3. A migrated entry
+  has no `place_id`; `async_setup_entry` calls `_ensure_resolved` to resolve one
+  from the saved coordinate (`resolve_coordinate`), or raises a reconfigure
+  Repair and retries on the next reload.
+- **Four identifiers replace the geohash.** A location resolves — by name via
+  `resolve_place`, or by coordinate via `resolve_coordinate` (NEW_API.md §3.3) —
+  to a `place_id`, a forecast grid cell (`grid_x`/`grid_y`), a `bom_stn_num`
+  station and a set of `aac` area codes, all cached on the config entry.
+  Observations need the station; forecast text and fire danger need the aacs;
+  forecasts need the grid cell; warnings use the coordinate. The config flow
+  offers three ways in: use Home Assistant's home coordinate, search by
+  name/postcode, or enter a latitude/longitude. There is no affine grid-cell
+  fallback: an unresolved entry skips forecasts until the coordinate resolves.
 - `BomDataUpdateCoordinator` polls every 5 minutes with a 60-second debouncer.
   One `Collector.async_update()` fetches observations, `forecasts/daily`,
   `forecasts/texts`, `forecasts/astro`, `forecasts/1hourly`, `forecasts/3hourly`

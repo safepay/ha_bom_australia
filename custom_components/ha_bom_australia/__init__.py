@@ -49,8 +49,7 @@ from .const import (
     forecast_unique_id,
     warning_unique_id,
 )
-from .PyBoM.collector import Collector, resolve_place, search_locations
-from .PyBoM.const import grid_cell
+from .PyBoM.collector import Collector, resolve_coordinate
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,20 +81,13 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         hass.config_entries.async_update_entry(config_entry, data=new, version=2)
 
     if config_entry.version == 2:
-        # Migrate from v2 (old geohash API) to v3 (bom.gov.au website API).
-        # The old entry has only a coordinate; derive the forecast grid cell so
-        # forecasts and warnings work immediately. The observation station and
-        # area codes need a place id the website API cannot derive from a
-        # coordinate (NEW_API.md §3.3); async_setup_entry resolves those from the
-        # saved location name on first run, or raises a Repair if it can't.
-        new = {**config_entry.data}
-        latitude = new.get(CONF_LATITUDE)
-        longitude = new.get(CONF_LONGITUDE)
-        if latitude is not None and longitude is not None and CONF_GRID_X not in new:
-            grid_x, grid_y = grid_cell(latitude, longitude)
-            new[CONF_GRID_X] = grid_x
-            new[CONF_GRID_Y] = grid_y
-        hass.config_entries.async_update_entry(config_entry, data=new, version=3)
+        # Migrate from v2 (old geohash API) to v3 (bom.gov.au website API). The
+        # old entry has only a coordinate; async_setup_entry resolves it to the
+        # grid cell, station and area codes via the coordinate lookup on first
+        # run (NEW_API.md §3.3), or raises a Repair if BOM is unreachable.
+        hass.config_entries.async_update_entry(
+            config_entry, data={**config_entry.data}, version=3
+        )
 
     _LOGGER.info("Migration to version %s successful", config_entry.version)
     return True
@@ -121,33 +113,33 @@ _REPAIR_ISSUE = "reconfigure_required"
 
 
 async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Resolve a migrated entry's place identifiers from its saved location name.
+    """Resolve a migrated entry's identifiers from its saved coordinate.
 
-    A v2 entry carries only a coordinate. The website API needs a place id to
-    reach observations and fire danger, which it will not give for a coordinate,
-    so the saved location name is searched and the closest match resolved. On
-    success the identifiers are persisted and any reconfigure Repair is cleared;
-    on failure a Repair asks the user to reconfigure (observations and fire
-    danger stay unavailable until they do, but forecasts and warnings work).
+    A v2 entry carries only a coordinate. The website API's coordinate lookup
+    (NEW_API.md §3.3) turns it into the place id, grid cell, station and area
+    codes in one call. On success the identifiers are persisted and any
+    reconfigure Repair is cleared; on failure (BOM unreachable) a Repair asks
+    the user to reconfigure, and setup retries the lookup on the next reload.
     """
     data = entry.data
     if data.get(CONF_PLACE_ID):
         ir.async_delete_issue(hass, DOMAIN, f"{_REPAIR_ISSUE}_{entry.entry_id}")
         return
 
-    name = data.get(CONF_WEATHER_NAME)
     latitude = data.get(CONF_LATITUDE)
     longitude = data.get(CONF_LONGITUDE)
     identifiers = None
-    if name:
+    if latitude is not None and longitude is not None:
         session = async_get_clientsession(hass)
         try:
-            candidates = await search_locations(session, name)
-            best = _closest_candidate(candidates, latitude, longitude)
-            if best:
-                identifiers = await resolve_place(session, best["id"])
+            identifiers = await resolve_coordinate(session, latitude, longitude)
         except Exception as err:  # noqa: BLE001 - never block setup on resolution
-            _LOGGER.warning("Could not auto-resolve %s to a BOM place: %s", name, err)
+            _LOGGER.warning(
+                "Could not auto-resolve %s,%s to a BOM place: %s",
+                latitude,
+                longitude,
+                err,
+            )
 
     if identifiers and identifiers.get("place_id"):
         new = {
@@ -161,7 +153,12 @@ async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
         }
         hass.config_entries.async_update_entry(entry, data=new)
         ir.async_delete_issue(hass, DOMAIN, f"{_REPAIR_ISSUE}_{entry.entry_id}")
-        _LOGGER.info("Auto-resolved %s to BOM place %s", name, identifiers.get("place_id"))
+        _LOGGER.info(
+            "Auto-resolved %s,%s to BOM place %s",
+            latitude,
+            longitude,
+            identifiers.get("place_id"),
+        )
     else:
         ir.async_create_issue(
             hass,
@@ -170,28 +167,10 @@ async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=_REPAIR_ISSUE,
-            translation_placeholders={"name": entry.title or name or "BOM"},
+            translation_placeholders={
+                "name": entry.title or data.get(CONF_WEATHER_NAME) or "BOM"
+            },
         )
-
-
-def _closest_candidate(
-    candidates: list[dict[str, Any]], latitude: float | None, longitude: float | None
-) -> dict[str, Any] | None:
-    """Return the search candidate nearest a coordinate, or the first one."""
-    if not candidates:
-        return None
-    if latitude is None or longitude is None:
-        return candidates[0]
-
-    def distance_sq(candidate: dict[str, Any]) -> float:
-        coordinate = candidate.get("coordinate") or {}
-        clat = coordinate.get("latitude")
-        clon = coordinate.get("longitude")
-        if clat is None or clon is None:
-            return float("inf")
-        return (clat - latitude) ** 2 + (clon - longitude) ** 2
-
-    return min(candidates, key=distance_sq)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
