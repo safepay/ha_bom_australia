@@ -53,9 +53,9 @@ validated against captured JSON responses.
   station and a set of `aac` area codes, all cached on the config entry.
   Observations need the station; forecast text and fire danger need the aacs;
   forecasts need the grid cell; warnings use the coordinate. The config flow
-  offers two ways in: use Home Assistant's home coordinate, or search by
-  name/postcode. There is no affine grid-cell fallback: an unresolved entry
-  skips forecasts until the coordinate resolves.
+  offers three ways in: use Home Assistant's home coordinate, search by
+  name/postcode, or enter a latitude/longitude. There is no affine grid-cell
+  fallback: an unresolved entry skips forecasts until the coordinate resolves.
 - `BomDataUpdateCoordinator` polls every 5 minutes with a 60-second debouncer.
   One `Collector.async_update()` fetches observations, `forecasts/daily`,
   `forecasts/texts`, `forecasts/astro`, `forecasts/1hourly`, `forecasts/3hourly`
