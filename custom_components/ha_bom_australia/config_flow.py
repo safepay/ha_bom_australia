@@ -1,9 +1,8 @@
 """Config flow for BOM.
 
-The bom.gov.au website API has no working reverse-geocode (NEW_API.md §3.3), so
-a location is chosen by name or postcode: the user searches, picks a place from
-the autocomplete results, and the place is resolved to the forecast grid cell,
-nearest observation station and area codes that the collector polls with.
+A location is chosen by name/postcode search (``resolve_place``) or from Home
+Assistant's home coordinate (``resolve_coordinate``, NEW_API.md §3.3), then
+resolved to the grid cell, nearest station and area codes the collector polls.
 """
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ from .const import (
     OBSERVATION_SENSOR_TYPES,
     WARNING_TYPES,
 )
-from .PyBoM.collector import resolve_place, search_locations
+from .PyBoM.collector import resolve_coordinate, resolve_place, search_locations
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,12 +117,87 @@ class _LocationSearchMixin:
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Error resolving BOM place %s", place_id)
             return "cannot_connect"
+        return self._accept(identifiers)
+
+    async def _resolve_coordinate(self, latitude: float, longitude: float) -> str | None:
+        """Resolve a coordinate to identifiers, returning an error key or None."""
+        try:
+            identifiers = await resolve_coordinate(self._session(), latitude, longitude)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception(
+                "Error resolving BOM coordinate %s,%s", latitude, longitude
+            )
+            return "cannot_connect"
+        return self._accept(identifiers)
+
+    def _accept(self, identifiers: dict[str, Any] | None) -> str | None:
+        """Store resolved identifiers, or return an error key if unusable."""
         if not identifiers or not identifiers.get("grid_x"):
             return "bad_location"
         self.identifiers = identifiers
         self.location_name = identifiers.get("name") or "Unknown"
         self.has_observations = bool(identifiers.get("station"))
         return None
+
+    async def async_step_home(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Use Home Assistant's home coordinate, resolved to the nearest BOM town."""
+        latitude = self.hass.config.latitude
+        longitude = self.hass.config.longitude
+        error: str | None = "bad_location"
+        if latitude is not None and longitude is not None:
+            error = await self._resolve_coordinate(latitude, longitude)
+        if not error:
+            return await self.async_step_weather_name()
+
+        return self.async_show_form(
+            step_id="home",
+            data_schema=vol.Schema({}),
+            errors={"base": error},
+            description_placeholders={
+                "latitude": str(round(latitude, 4)) if latitude is not None else "?",
+                "longitude": str(round(longitude, 4)) if longitude is not None else "?",
+            },
+        )
+
+    async def async_step_search(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Search for a location by name or postcode."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            search = (user_input.get(CONF_SEARCH) or "").strip()
+            if not search:
+                errors["base"] = "search_required"
+            else:
+                step, error = await self._run_search(search)
+                if error:
+                    errors["base"] = error
+                elif step == "select":
+                    return await self.async_step_select_location()
+                else:
+                    return await self.async_step_weather_name()
+
+        return self.async_show_form(
+            step_id="search",
+            data_schema=vol.Schema({vol.Required(CONF_SEARCH): str}),
+            errors=errors,
+        )
+
+    async def async_step_select_location(
+        self, user_input: dict[str, Any] | None = None
+    ) -> Any:
+        """Pick a place from the search results."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            error = await self._resolve(user_input["location_id"])
+            if error:
+                errors["base"] = error
+            else:
+                return await self.async_step_weather_name()
+
+        return self.async_show_form(
+            step_id="select_location",
+            data_schema=self._selection_schema(),
+            errors=errors,
+        )
 
     def _selection_schema(self) -> vol.Schema:
         options = {c["id"]: _candidate_label(c) for c in self.candidates}
@@ -157,45 +231,11 @@ class ConfigFlow(_LocationSearchMixin, config_entries.ConfigFlow, domain=DOMAIN)
         return BomOptionsFlow(config_entry)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Search for a location by name or postcode."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            self.data = {}
-            search = (user_input.get(CONF_SEARCH) or "").strip()
-            if not search:
-                errors["base"] = "search_required"
-            else:
-                step, error = await self._run_search(search)
-                if error:
-                    errors["base"] = error
-                elif step == "select":
-                    return await self.async_step_select_location()
-                else:
-                    return await self.async_step_weather_name()
-
-        return self.async_show_form(
+        """Choose how to set the location: use home, or search by name/postcode."""
+        self.data = {}
+        return self.async_show_menu(
             step_id="user",
-            data_schema=vol.Schema({vol.Required(CONF_SEARCH): str}),
-            errors=errors,
-        )
-
-    async def async_step_select_location(
-        self, user_input: dict[str, Any] | None = None
-    ) -> Any:
-        """Pick a place from the search results."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            error = await self._resolve(user_input["location_id"])
-            if error:
-                errors["base"] = error
-            else:
-                self.data = {}
-                return await self.async_step_weather_name()
-
-        return self.async_show_form(
-            step_id="select_location",
-            data_schema=self._selection_schema(),
-            errors=errors,
+            menu_options=["home", "search"],
         )
 
     async def async_step_weather_name(
@@ -313,58 +353,28 @@ class BomOptionsFlow(_LocationSearchMixin, config_entries.OptionsFlow):
         return self._entry.options.get(key, self._entry.data.get(key, default))
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Optionally search for a new location; blank keeps the current one."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            search = (user_input.get(CONF_SEARCH) or "").strip()
-            if search:
-                step, error = await self._run_search(search)
-                if error:
-                    errors["base"] = error
-                elif step == "select":
-                    return await self.async_step_select_location()
-                else:
-                    return await self.async_step_weather_name()
-            else:
-                # Keep the existing location and its identifiers.
-                self.identifiers = {
-                    "name": self._setting(CONF_WEATHER_NAME, "Unknown"),
-                    "latitude": self._setting(CONF_LATITUDE),
-                    "longitude": self._setting(CONF_LONGITUDE),
-                    "timezone": self._setting(CONF_TIMEZONE),
-                    "place_id": self._setting(CONF_PLACE_ID),
-                    "grid_x": self._setting(CONF_GRID_X),
-                    "grid_y": self._setting(CONF_GRID_Y),
-                    "station": self._setting(CONF_STATION),
-                    "aacs": self._setting(CONF_AACS, []),
-                }
-                self.location_name = self.identifiers["name"]
-                self.has_observations = bool(self.identifiers.get("station"))
-                return await self.async_step_weather_name()
-
-        return self.async_show_form(
+        """Keep the current location, or change it by home coordinate or search."""
+        return self.async_show_menu(
             step_id="init",
-            data_schema=vol.Schema({vol.Optional(CONF_SEARCH, default=""): str}),
-            errors=errors,
+            menu_options=["keep", "home", "search"],
         )
 
-    async def async_step_select_location(
-        self, user_input: dict[str, Any] | None = None
-    ) -> Any:
-        """Pick a place from the search results."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            error = await self._resolve(user_input["location_id"])
-            if error:
-                errors["base"] = error
-            else:
-                return await self.async_step_weather_name()
-
-        return self.async_show_form(
-            step_id="select_location",
-            data_schema=self._selection_schema(),
-            errors=errors,
-        )
+    async def async_step_keep(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Keep the existing location and its identifiers; re-pick sensors only."""
+        self.identifiers = {
+            "name": self._setting(CONF_WEATHER_NAME, "Unknown"),
+            "latitude": self._setting(CONF_LATITUDE),
+            "longitude": self._setting(CONF_LONGITUDE),
+            "timezone": self._setting(CONF_TIMEZONE),
+            "place_id": self._setting(CONF_PLACE_ID),
+            "grid_x": self._setting(CONF_GRID_X),
+            "grid_y": self._setting(CONF_GRID_Y),
+            "station": self._setting(CONF_STATION),
+            "aacs": self._setting(CONF_AACS, []),
+        }
+        self.location_name = self.identifiers["name"]
+        self.has_observations = bool(self.identifiers.get("station"))
+        return await self.async_step_weather_name()
 
     async def async_step_weather_name(
         self, user_input: dict[str, Any] | None = None

@@ -3,6 +3,18 @@
     "step": {
       "user": {
         "title": "Set Up BOM Australia",
+        "description": "Choose how to set your location.",
+        "menu_options": {
+          "home": "Use my home location",
+          "search": "Enter a town, suburb or postcode"
+        }
+      },
+      "home": {
+        "title": "Use My Home Location",
+        "description": "Your Home Assistant home location ({latitude}, {longitude}) could not be matched to a Bureau of Meteorology location. Check that your home is set within Australia, or go back and search for a town or postcode instead."
+      },
+      "search": {
+        "title": "Search for Your Location",
         "description": "Search for your location by town, suburb or Australian postcode. The Bureau of Meteorology is searched and you then pick your place from the results.",
         "data": {
           "search": "Town, suburb or postcode"
@@ -113,9 +125,22 @@
     "step": {
       "init": {
         "title": "Reconfigure Location",
-        "description": "Leave the search box empty to keep your current location and only change sensors. To move to a different location, search for a town, suburb or Australian postcode.",
+        "description": "Keep your current location and only change sensors, or move to a different location.",
+        "menu_options": {
+          "keep": "Keep current location, change sensors only",
+          "home": "Use my home location",
+          "search": "Enter a town, suburb or postcode"
+        }
+      },
+      "home": {
+        "title": "Use My Home Location",
+        "description": "Your Home Assistant home location ({latitude}, {longitude}) could not be matched to a Bureau of Meteorology location. Check that your home is set within Australia, or go back and search for a town or postcode instead."
+      },
+      "search": {
+        "title": "Search for Your Location",
+        "description": "Search for a town, suburb or Australian postcode, then pick your place from the results.",
         "data": {
-          "search": "Town, suburb or postcode (optional)"
+          "search": "Town, suburb or postcode"
         }
       },
       "select_location": {
