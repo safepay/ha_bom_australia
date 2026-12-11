@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any, Final
 
@@ -93,13 +94,20 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     return True
 
 
+def _active_location(entry: ConfigEntry) -> Mapping[str, Any]:
+    """Return options when they carry a resolved place id, else setup data.
+
+    The identifiers are only valid as a set, so options replace data
+    all-or-nothing; a resolved place id marks a complete set.
+    """
+    if entry.options.get(CONF_PLACE_ID):
+        return {**entry.data, **entry.options}
+    return entry.data
+
+
 def _collector_kwargs(entry: ConfigEntry) -> dict[str, Any]:
     """Build the Collector keyword arguments for the active location."""
-    data = entry.data
-    # Legacy options can hold a coordinate without the identifiers for it, so
-    # only let options win once they carry a resolved place id.
-    if entry.options.get(CONF_PLACE_ID):
-        data = {**data, **entry.options}
+    data = _active_location(entry)
     return {
         "latitude": data.get(CONF_LATITUDE),
         "longitude": data.get(CONF_LONGITUDE),
@@ -126,7 +134,7 @@ async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
     the user to reconfigure, and setup retries the lookup on the next reload.
     """
     data = entry.data
-    if entry.options.get(CONF_PLACE_ID) or data.get(CONF_PLACE_ID):
+    if _active_location(entry).get(CONF_PLACE_ID):
         ir.async_delete_issue(hass, DOMAIN, f"{_REPAIR_ISSUE}_{entry.entry_id}")
         return
 
