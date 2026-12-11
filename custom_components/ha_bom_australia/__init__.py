@@ -51,7 +51,7 @@ from .const import (
     forecast_unique_id,
     warning_unique_id,
 )
-from .PyBoM.collector import Collector, resolve_coordinate
+from .PyBoM.collector import Collector, resolve_coordinate, resolve_place
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,25 +199,27 @@ async def _ensure_temperature_station(hass: HomeAssistant, entry: ConfigEntry) -
     """Re-resolve the station through the temperature filter, once per entry.
 
     Entries resolved before the filter existed carry no CONF_CAPABILITY_RESOLVED
-    flag and may be pinned to a station that reports no air temperature. Adopt the
-    temperature-capable station, keeping the rest of the identifiers. On failure
-    the flag stays unset and setup retries on reload.
+    flag and may be pinned to a station that reports no air temperature. Re-resolve
+    the saved place id and adopt its temperature-capable station, keeping the rest
+    of the identifiers. Resolving by place id (not coordinate) reuses the stable
+    identifier the entry already holds, so the station stays consistent with the
+    grid cell and area codes. On failure the flag stays unset and setup retries on
+    reload.
     """
     active = _active_location(entry)
     if active.get(CONF_CAPABILITY_RESOLVED):
         return
 
-    latitude = active.get(CONF_LATITUDE)
-    longitude = active.get(CONF_LONGITUDE)
-    if not active.get(CONF_PLACE_ID) or latitude is None or longitude is None:
+    place_id = active.get(CONF_PLACE_ID)
+    if not place_id:
         return
 
     session = async_get_clientsession(hass)
     try:
-        identifiers = await resolve_coordinate(session, latitude, longitude)
+        identifiers = await resolve_place(session, place_id)
     except Exception as err:  # noqa: BLE001 - never block setup on resolution
         _LOGGER.warning(
-            "Could not re-resolve station for %s,%s: %s", latitude, longitude, err
+            "Could not re-resolve station for place %s: %s", place_id, err
         )
         return
     if not identifiers:
