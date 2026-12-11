@@ -430,6 +430,16 @@ class Collector:
             if self.locations_data and "data" in self.locations_data:
                 self.locations_data["data"]["timezone"] = tz
 
+    async def async_raw_observations(self) -> Any:
+        """Return the station's raw, uncached ``/observations/latest``."""
+        if not self.station:
+            return None
+        return await _get_json(
+            self._session,
+            URL_BASE + URL_OBSERVATIONS.format(station=self.station),
+            {"include_qc_results": "false"},
+        )
+
     async def async_update(self) -> None:
         """Refresh every dataset on the collector."""
         try:
