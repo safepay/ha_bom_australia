@@ -55,6 +55,16 @@ body:
       required: true
 
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Download and attach the integration's diagnostics: Settings → Devices & services → Bureau of Meteorology → the three-dot menu → Download diagnostics, then drag the file here. The home coordinate is redacted. If the integration fails to load at all, say so here instead.
+      placeholder: Drag the downloaded diagnostics file here to attach it.
+    validations:
+      required: true
+
+  - type: textarea
     id: logs
     attributes:
       label: Relevant log output
