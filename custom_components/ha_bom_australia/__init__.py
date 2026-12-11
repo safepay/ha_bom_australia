@@ -21,6 +21,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .const import (
     COLLECTOR,
     CONF_AACS,
+    CONF_CAPABILITY_RESOLVED,
     CONF_ENTITY_PREFIX,
     CONF_FORECASTS_CREATE,
     CONF_FORECASTS_DAYS,
@@ -88,6 +89,14 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         # run (NEW_API.md §3.3), or raises a Repair if BOM is unreachable.
         hass.config_entries.async_update_entry(
             config_entry, data={**config_entry.data}, version=3
+        )
+
+    if config_entry.version == 3:
+        # v3 -> v4: the station predates the temperature-capability filter. The
+        # entry carries no CONF_CAPABILITY_RESOLVED flag, so async_setup_entry
+        # re-resolves it once from the saved coordinate (retrying on reload).
+        hass.config_entries.async_update_entry(
+            config_entry, data={**config_entry.data}, version=4
         )
 
     _LOGGER.info("Migration to version %s successful", config_entry.version)
@@ -162,6 +171,7 @@ async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
             CONF_STATION: identifiers.get("station"),
             CONF_AACS: identifiers.get("aacs") or [],
             CONF_TIMEZONE: identifiers.get("timezone"),
+            CONF_CAPABILITY_RESOLVED: True,
         }
         hass.config_entries.async_update_entry(entry, data=new)
         ir.async_delete_issue(hass, DOMAIN, f"{_REPAIR_ISSUE}_{entry.entry_id}")
@@ -185,11 +195,52 @@ async def _ensure_resolved(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
 
 
+async def _ensure_temperature_station(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Re-resolve the station through the temperature filter, once per entry.
+
+    Entries resolved before the filter existed carry no CONF_CAPABILITY_RESOLVED
+    flag and may be pinned to a station that reports no air temperature. Adopt the
+    temperature-capable station, keeping the rest of the identifiers. On failure
+    the flag stays unset and setup retries on reload.
+    """
+    active = _active_location(entry)
+    if active.get(CONF_CAPABILITY_RESOLVED):
+        return
+
+    latitude = active.get(CONF_LATITUDE)
+    longitude = active.get(CONF_LONGITUDE)
+    if not active.get(CONF_PLACE_ID) or latitude is None or longitude is None:
+        return
+
+    session = async_get_clientsession(hass)
+    try:
+        identifiers = await resolve_coordinate(session, latitude, longitude)
+    except Exception as err:  # noqa: BLE001 - never block setup on resolution
+        _LOGGER.warning(
+            "Could not re-resolve station for %s,%s: %s", latitude, longitude, err
+        )
+        return
+    if not identifiers:
+        return
+
+    in_options = bool(entry.options.get(CONF_PLACE_ID))
+    target = dict(entry.options) if in_options else dict(entry.data)
+    station = identifiers.get("station")
+    if station is not None:
+        target[CONF_STATION] = station
+    target[CONF_CAPABILITY_RESOLVED] = True
+    if in_options:
+        hass.config_entries.async_update_entry(entry, options=target)
+    else:
+        hass.config_entries.async_update_entry(entry, data=target)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up BOM from a config entry."""
     # Migrated (v2) entries have no place id; resolve it from the saved name so
     # observations and fire danger come back without the user reconfiguring.
     await _ensure_resolved(hass, entry)
+    await _ensure_temperature_station(hass, entry)
 
     collector = Collector(async_get_clientsession(hass), **_collector_kwargs(entry))
 
