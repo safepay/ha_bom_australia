@@ -128,7 +128,7 @@ curl 'https://api.bom.gov.au/apikey/v1/locations/places/details/bom_stn/66214'
 
 | Param | Req | Notes |
 |---|---|---|
-| `filter` | no | Comma-separated, colon-delimited. Site uses `nearby_type:bom_stn`, and on the homepage `nearby_type:bom_stn,elevation:500,capability:SENSOR_TEMPERATURE_DB` |
+| `filter` | no | Comma-separated, colon-delimited. Site uses `nearby_type:bom_stn`, and on the homepage `nearby_type:bom_stn,elevation:500,capability:SENSOR_TEMPERATURE_DB`. `capability:SENSOR_TEMPERATURE_DB` makes `nearest` the closest station with a thermometer (not the closest of any kind). Works here; `422` on `/places/search`. |
 | `radius` | no | Metres, for the nearby/nearest search. Site uses `100000` |
 | `nearby_limit` | no | Max nearby stations returned. Site uses `10` |
 
@@ -184,9 +184,10 @@ Response (abridged):
 }
 ```
 
-`location_hierarchy.nearest.id` is the `bom_stn_num` to use for observations.
-The various `aac` values are what `forecasts/texts`, `forecasts/tidal` and
-`warnings/list` expect.
+`location_hierarchy.nearest.id` is the `bom_stn_num` to use for observations;
+without the `capability` filter it may be a station that reports no air
+temperature. The various `aac` values are what `forecasts/texts`,
+`forecasts/tidal` and `warnings/list` expect.
 
 ### 3.3 Reverse lookup by coordinate — the one-shot bootstrap
 
@@ -203,7 +204,7 @@ autocomplete → details pair with a single call.
 | Param | Req | Notes |
 |---|---|---|
 | `coordinate` | yes | A **quoted** `longitude,latitude` string — see the format note below |
-| `filter` | no | Same grammar as place details. `nearby_type:bom_stn` makes the response carry the nearest station(s) |
+| `filter` | no | As place details, but `capability` is rejected (`422`); `nearby_type:bom_stn` makes the response carry the nearest station(s). For a temperature-capable station, follow up with `/places/details` on the resolved place id |
 | `radius` | no | Metres, for the nearby-station search. Site uses `100000` |
 | `nearby_limit` | no | Max nearby stations. Site uses `10` |
 | `website-sort` | no | `true` |
