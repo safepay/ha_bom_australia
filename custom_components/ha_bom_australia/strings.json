@@ -138,9 +138,17 @@
         "description": "Keep your current location and only change sensors, or move to a different location.",
         "menu_options": {
           "keep": "Keep current location, change sensors only",
+          "station": "Choose the observation station",
           "home": "Use my home location",
           "search": "Enter a town, suburb or postcode",
           "coordinates": "Enter latitude and longitude"
+        }
+      },
+      "station": {
+        "title": "Choose Observation Station",
+        "description": "Pick the Bureau of Meteorology station that supplies this location's observations. The list shows nearby stations that report air temperature, nearest first. Choose Auto to always use the nearest temperature-capable station, or pick a specific station if it better represents your area.",
+        "data": {
+          "station_id": "Observation station"
         }
       },
       "home": {
@@ -261,6 +269,10 @@
       "cannot_connect": "Could not reach the Bureau of Meteorology. Please try again.",
       "bad_location": "That location could not be set up. Please choose another.",
       "bad_coordinates": "Enter a valid latitude (-90 to 90) and longitude (-180 to 180)."
+    },
+    "abort": {
+      "cannot_connect": "Could not reach the Bureau of Meteorology to list nearby stations. Please try again.",
+      "station_unavailable": "No nearby observation stations are available for this location. Re-select the location first, then try again."
     }
   },
   "issues": {

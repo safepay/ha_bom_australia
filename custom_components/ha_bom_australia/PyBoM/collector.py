@@ -98,6 +98,24 @@ def _place_identifiers(
     is_station = nearest.get("type") == "bom_stn"
     station = nearest.get("id") if is_station else None
 
+    # Candidate stations for the picker: nearest first (the API omits it from
+    # nearby[]), deduped by id. Transient; never persisted.
+    nearby: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for candidate in ([nearest] if is_station else []) + (hierarchy.get("nearby") or []):
+        if not isinstance(candidate, dict) or candidate.get("type") != "bom_stn":
+            continue
+        cid = candidate.get("id")
+        if cid is None:
+            continue
+        cid = str(cid)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        nearby.append(
+            {"id": cid, "name": candidate.get("name"), "distance": candidate.get("distance")}
+        )
+
     return {
         "place_id": place.get("id"),
         "name": place.get("name"),
@@ -109,6 +127,7 @@ def _place_identifiers(
         "station": str(station) if station is not None else None,
         "station_name": nearest.get("name") if is_station else None,
         "aacs": aacs,
+        "nearby": nearby,
     }
 
 
