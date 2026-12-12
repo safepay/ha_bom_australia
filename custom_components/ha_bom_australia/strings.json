@@ -36,6 +36,13 @@
           "location_id": "Location"
         }
       },
+      "station": {
+        "title": "Choose Observation Station",
+        "description": "Pick the Bureau of Meteorology station that supplies observations for {location_name}. Nearby stations are listed nearest first; those marked * report air temperature. Keep Auto to always track the nearest station with temperature, or choose a specific one if it better represents your area.",
+        "data": {
+          "station_id": "Observation station"
+        }
+      },
       "weather_name": {
         "title": "Configure Entity Prefix",
         "description": "BOM location: {location_name}\nObservation station: {station_name} (ID: {station_id})\n\nChoose a prefix for all your BOM entities (weather, sensors, and warnings).\nExample with prefix {default_prefix}:\n  • weather.{default_prefix}\n  • sensor.{default_prefix}_temp\n  • binary_sensor.{default_prefix}_warning_flood",
@@ -138,7 +145,6 @@
         "description": "Keep your current location and only change sensors, or move to a different location.",
         "menu_options": {
           "keep": "Keep current location, change sensors only",
-          "station": "Choose the observation station",
           "home": "Use my home location",
           "search": "Enter a town, suburb or postcode",
           "coordinates": "Enter latitude and longitude"
@@ -146,7 +152,7 @@
       },
       "station": {
         "title": "Choose Observation Station",
-        "description": "Pick the Bureau of Meteorology station that supplies this location's observations. The list shows nearby stations that report air temperature, nearest first. Choose Auto to always use the nearest temperature-capable station, or pick a specific station if it better represents your area.",
+        "description": "Pick the Bureau of Meteorology station that supplies observations for {location_name}. Nearby stations are listed nearest first; those marked * report air temperature. Keep Auto to always track the nearest station with temperature, or choose a specific one if it better represents your area.",
         "data": {
           "station_id": "Observation station"
         }
@@ -269,10 +275,6 @@
       "cannot_connect": "Could not reach the Bureau of Meteorology. Please try again.",
       "bad_location": "That location could not be set up. Please choose another.",
       "bad_coordinates": "Enter a valid latitude (-90 to 90) and longitude (-180 to 180)."
-    },
-    "abort": {
-      "cannot_connect": "Could not reach the Bureau of Meteorology to list nearby stations. Please try again.",
-      "station_unavailable": "No nearby observation stations are available for this location. Re-select the location first, then try again."
     }
   },
   "issues": {

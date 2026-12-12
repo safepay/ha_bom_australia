@@ -255,6 +255,41 @@ async def resolve_place(
     return identifiers
 
 
+async def resolve_stations(
+    session: aiohttp.ClientSession, place_id: str
+) -> dict[str, Any] | None:
+    """Return nearby stations flagged by temperature capability, for the picker.
+
+    Fetches the plain nearby list (every station type) and the temperature-filtered
+    list and merges them, so each candidate carries a ``temperature`` bool and the
+    list shows stations with no thermometer too. ``auto_station`` is the nearest
+    temperature-capable station - the default the integration picks on its own.
+    """
+    plain, temperature = await asyncio.gather(
+        _fetch_details(session, "place", place_id, temperature=False),
+        _fetch_details(session, "place", place_id, temperature=True),
+    )
+    if plain is None and temperature is None:
+        return None
+
+    temp_ids = identifiers_from_details(temperature) if temperature else {}
+    temperature_ids = {c["id"] for c in (temp_ids.get("nearby") or [])}
+
+    candidates: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    # Plain list first (closest of any type), then any temperature-capable station
+    # beyond the plain cut-off so the auto default stays selectable.
+    for source in (identifiers_from_details(plain) if plain else {}, temp_ids):
+        for candidate in source.get("nearby") or []:
+            if candidate["id"] in seen:
+                continue
+            seen.add(candidate["id"])
+            candidates.append({**candidate, "temperature": candidate["id"] in temperature_ids})
+
+    candidates.sort(key=lambda c: c.get("distance") or 0)
+    return {"candidates": candidates, "auto_station": temp_ids.get("station")}
+
+
 async def resolve_coordinate(
     session: aiohttp.ClientSession, latitude: float, longitude: float
 ) -> dict[str, Any] | None:

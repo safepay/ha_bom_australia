@@ -39,7 +39,12 @@ from .const import (
     OBSERVATION_SENSOR_TYPES,
     WARNING_TYPES,
 )
-from .PyBoM.collector import resolve_coordinate, resolve_place, search_locations
+from .PyBoM.collector import (
+    resolve_coordinate,
+    resolve_place,
+    resolve_stations,
+    search_locations,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,6 +79,7 @@ def _identifiers_to_data(identifiers: dict[str, Any]) -> dict[str, Any]:
         # resolve_place/resolve_coordinate already apply the temperature filter,
         # so a freshly resolved entry never needs the one-time re-resolve.
         CONF_CAPABILITY_RESOLVED: True,
+        CONF_STATION_MANUAL: bool(identifiers.get("station_manual", False)),
     }
 
 
@@ -107,6 +113,8 @@ class _LocationSearchMixin:
     location_name: str
     has_observations: bool
     data: dict[str, Any]
+    # Set once the user pins a station by hand, for the picker's default selection.
+    _station_manual: bool = False
 
     def _session(self):
         return async_get_clientsession(self.hass)
@@ -168,7 +176,7 @@ class _LocationSearchMixin:
         if latitude is not None and longitude is not None:
             error = await self._resolve_coordinate(latitude, longitude)
         if not error:
-            return await self.async_step_weather_name()
+            return await self.async_step_station()
 
         return self.async_show_form(
             step_id="home",
@@ -200,7 +208,7 @@ class _LocationSearchMixin:
                 if error:
                     errors["base"] = error
                 else:
-                    return await self.async_step_weather_name()
+                    return await self.async_step_station()
 
         return self.async_show_form(
             step_id="coordinates",
@@ -227,7 +235,7 @@ class _LocationSearchMixin:
                 elif step == "select":
                     return await self.async_step_select_location()
                 else:
-                    return await self.async_step_weather_name()
+                    return await self.async_step_station()
 
         return self.async_show_form(
             step_id="search",
@@ -245,7 +253,7 @@ class _LocationSearchMixin:
             if error:
                 errors["base"] = error
             else:
-                return await self.async_step_weather_name()
+                return await self.async_step_station()
 
         return self.async_show_form(
             step_id="select_location",
@@ -256,6 +264,62 @@ class _LocationSearchMixin:
     def _selection_schema(self) -> vol.Schema:
         options = {c["id"]: _candidate_label(c) for c in self.candidates}
         return vol.Schema({vol.Required("location_id"): vol.In(options)})
+
+    async def async_step_station(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Choose the observation station, defaulting to auto-selection.
+
+        Lists every nearby station, asterisking those that report air temperature.
+        Skipped when the location has no station or no alternative to the nearest,
+        so the common path is one extra Next at most.
+        """
+        place_id = self.identifiers.get("place_id")
+        if self.has_observations and place_id and not hasattr(self, "_station_cache"):
+            try:
+                self._station_cache = await resolve_stations(self._session(), place_id)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Error resolving stations for place %s", place_id)
+                self._station_cache = None
+
+        cache = getattr(self, "_station_cache", None) or {}
+        candidates = cache.get("candidates") or []
+        auto_station = cache.get("auto_station") or self.identifiers.get("station")
+        if not self.has_observations or len(candidates) <= 1:
+            return await self.async_step_weather_name()
+
+        def label(candidate: dict[str, Any]) -> str:
+            distance_km = round((candidate.get("distance") or 0) / 1000, 1)
+            star = " *" if candidate.get("temperature") else ""
+            return f"{candidate.get('name') or candidate['id']} — {distance_km} km{star}"
+
+        auto_name = next((c.get("name") for c in candidates if c["id"] == auto_station), None)
+        options = {
+            STATION_AUTO: f"Auto — {auto_name} *" if auto_name else "Auto (nearest with temperature)"
+        }
+        options.update({c["id"]: label(c) for c in candidates})
+
+        if user_input is not None:
+            choice = user_input["station_id"]
+            if choice == STATION_AUTO:
+                self.identifiers["station"] = auto_station
+                self._station_manual = False
+            else:
+                self.identifiers["station"] = choice
+                self.identifiers["station_name"] = next(
+                    (c.get("name") for c in candidates if c["id"] == choice), None
+                )
+                self._station_manual = True
+            self.identifiers["station_manual"] = self._station_manual
+            return await self.async_step_weather_name()
+
+        current = self.identifiers.get("station")
+        default = current if self._station_manual and current in options else STATION_AUTO
+        return self.async_show_form(
+            step_id="station",
+            data_schema=vol.Schema(
+                {vol.Required("station_id", default=default): vol.In(options)}
+            ),
+            description_placeholders={"location_name": self.location_name},
+        )
 
     def _prefix_placeholders(self, default_prefix: str) -> dict[str, str]:
         if self.has_observations:
@@ -407,64 +471,14 @@ class BomOptionsFlow(_LocationSearchMixin, config_entries.OptionsFlow):
         return self._entry.options.get(key, self._entry.data.get(key, default))
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Keep the current location, change it, or pick the observation station."""
-        menu_options = ["keep", "home", "search", "coordinates"]
-        # No place id means no candidate list to re-resolve.
-        if self._setting(CONF_PLACE_ID):
-            menu_options.insert(1, "station")
-        return self.async_show_menu(step_id="init", menu_options=menu_options)
-
-    async def async_step_station(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Pin a nearby observation station, or revert to auto-selection."""
-        place_id = self._setting(CONF_PLACE_ID)
-        if not place_id:
-            return self.async_abort(reason="station_unavailable")
-
-        # Resolve once; the form submit reuses the cached candidates.
-        if not hasattr(self, "_station_candidates"):
-            try:
-                identifiers = await resolve_place(self._session(), place_id)
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Error resolving stations for place %s", place_id)
-                return self.async_abort(reason="cannot_connect")
-            if not identifiers or not identifiers.get("nearby"):
-                return self.async_abort(reason="station_unavailable")
-            self._station_candidates = identifiers["nearby"]
-            self._auto_station = identifiers.get("station")
-
-        options = {STATION_AUTO: "Auto (nearest temperature-capable)"}
-        for candidate in self._station_candidates:
-            distance_km = round((candidate.get("distance") or 0) / 1000, 1)
-            name = candidate.get("name") or candidate["id"]
-            options[candidate["id"]] = f"{name} — {distance_km} km"
-
-        manual = bool(self._setting(CONF_STATION_MANUAL, False))
-        current = self._setting(CONF_STATION)
-        default = current if manual and current in options else STATION_AUTO
-
-        if user_input is not None:
-            choice = user_input["station_id"]
-            new_options = {**self._entry.data, **self._entry.options}
-            if choice == STATION_AUTO:
-                new_options[CONF_STATION] = self._auto_station
-                new_options[CONF_STATION_MANUAL] = False
-            else:
-                new_options[CONF_STATION] = choice
-                new_options[CONF_STATION_MANUAL] = True
-            new_options[CONF_CAPABILITY_RESOLVED] = True
-            return self.async_create_entry(
-                title=self._setting(CONF_WEATHER_NAME, ""), data=new_options
-            )
-
-        return self.async_show_form(
-            step_id="station",
-            data_schema=vol.Schema(
-                {vol.Required("station_id", default=default): vol.In(options)}
-            ),
+        """Keep the current location, or change it by home, search or coordinates."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["keep", "home", "search", "coordinates"],
         )
 
     async def async_step_keep(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Keep the existing location and its identifiers; re-pick sensors only."""
+        """Keep the location; offer the station picker, then re-pick sensors."""
         self.identifiers = {
             "name": self._setting(CONF_WEATHER_NAME, "Unknown"),
             "latitude": self._setting(CONF_LATITUDE),
@@ -475,13 +489,12 @@ class BomOptionsFlow(_LocationSearchMixin, config_entries.OptionsFlow):
             "grid_y": self._setting(CONF_GRID_Y),
             "station": self._setting(CONF_STATION),
             "aacs": self._setting(CONF_AACS, []),
+            "station_manual": bool(self._setting(CONF_STATION_MANUAL)),
         }
         self.location_name = self.identifiers["name"]
         self.has_observations = bool(self.identifiers.get("station"))
-        # Keep preserves a hand-pinned station; re-resolving a location resets it.
-        if self._setting(CONF_STATION_MANUAL):
-            self.data[CONF_STATION_MANUAL] = True
-        return await self.async_step_weather_name()
+        self._station_manual = bool(self._setting(CONF_STATION_MANUAL))
+        return await self.async_step_station()
 
     def _coordinate_defaults(self) -> tuple[Any, Any]:
         """Start the coordinate form at the current location, or Home if unset."""
