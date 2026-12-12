@@ -33,10 +33,12 @@ URL_TEXTS = "/forecasts/texts"
 URL_OBSERVATIONS = "/observations/latest/{station}/atm/surf_air"
 URL_WARNINGS = "/warnings/list"
 
-# Nearby-station filters. The temperature filter restricts the nearest station to
-# ones with an air-temperature sensor; honoured only on /places/details.
+# Nearby-station filters. The temperature variant (elevation + capability terms)
+# is honoured only on /places/details; /places/search 422s on the extra terms.
 STATION_FILTER = "nearby_type:bom_stn"
-STATION_FILTER_TEMPERATURE = "nearby_type:bom_stn,capability:SENSOR_TEMPERATURE_DB"
+STATION_FILTER_TEMPERATURE = (
+    "nearby_type:bom_stn,elevation:500,capability:SENSOR_TEMPERATURE_DB"
+)
 
 
 def apply_day_night(descriptor: str | None, is_night: bool | None) -> str | None:

@@ -128,7 +128,7 @@ curl 'https://api.bom.gov.au/apikey/v1/locations/places/details/bom_stn/66214'
 
 | Param | Req | Notes |
 |---|---|---|
-| `filter` | no | Comma-separated, colon-delimited. Site uses `nearby_type:bom_stn`, and on the homepage `nearby_type:bom_stn,elevation:500,capability:SENSOR_TEMPERATURE_DB`. `capability:SENSOR_TEMPERATURE_DB` makes `nearest` the closest station with a thermometer (not the closest of any kind). Works here; `422` on `/places/search`. |
+| `filter` | no | Comma-separated, colon-delimited. Site uses `nearby_type:bom_stn`, and on the homepage `nearby_type:bom_stn,elevation:500,capability:SENSOR_TEMPERATURE_DB`. `capability:SENSOR_TEMPERATURE_DB` makes `nearest` the closest station with a thermometer (not the closest of any kind), and `elevation:500` caps candidate stations at 500 m so a high alpine station is not offered to a lowland location. Both restrict the whole `nearby[]` list, not just `nearest`. Works here; `422` on `/places/search`. |
 | `radius` | no | Metres, for the nearby/nearest search. Site uses `100000` |
 | `nearby_limit` | no | Max nearby stations returned. Site uses `10` |
 
