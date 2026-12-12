@@ -48,7 +48,7 @@ A single entity combining daily and hourly forecasts:
 
 - Current conditions and state from the latest hourly forecast
 - Observations: temperature, apparent temperature, dew point, humidity, wind speed/gust/bearing, pressure, visibility
-- UV index and 7-day daily forecast
+- UV index, wind, and 7-day daily forecast
 - Hourly forecast: temperature, dew point, cloud cover, humidity, wind, UV, rain
 - Attributes: sunrise/sunset, fire danger, station details, warning count, short forecast text
 
@@ -64,7 +64,7 @@ New warning types added by a later release are off by default on existing instal
 - Calculated sensors: dew point (Magnus-Tetens), delta-T
 - **Hours Until Rain** — hours to the next 3-hour forecast block expecting rain (≥20% chance and some amount); `0` if that block is under way
 - **Next Rain Amount** — the upper forecast rain amount (mm) for that block; attributes cover the whole rain event
-- Forecast points: min/max temperature, UV index, rain chance, fire danger, and more
+- Forecast points: min/max temperature, UV index, rain chance, fire danger, wind (peak daytime speed, gust and direction), and more
 - Sunrise/sunset times
 - **Last Updated** — a diagnostic sensor for when data was last retrieved, with each endpoint's times as attributes (disabled by default; enable it on the integration's entity list)
 
