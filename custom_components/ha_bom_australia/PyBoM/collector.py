@@ -21,6 +21,7 @@ import aiohttp
 from .const import (
     STATION_FILTER,
     STATION_FILTER_TEMPERATURE,
+    STATION_FILTER_TEMPERATURE_CAPABILITY,
     URL_ASTRO,
     URL_AUTOCOMPLETE,
     URL_BASE,
@@ -219,16 +220,15 @@ async def _fetch_details(
     place_type: str,
     place_id: str,
     *,
-    temperature: bool,
+    station_filter: str = STATION_FILTER,
 ) -> dict[str, Any] | None:
-    """GET place details, optionally restricting the station to temperature-capable.
+    """GET place details, restricting the nearby stations to ``station_filter``.
 
-    ``temperature`` adds the capability term so ``nearest`` is the closest station
-    with an air-temperature sensor. The filter is honoured only on this endpoint.
+    The filter is honoured only on this endpoint.
     """
     url = URL_BASE + URL_PLACE_DETAILS.format(place_type=place_type, place_id=place_id)
     params = {
-        "filter": STATION_FILTER_TEMPERATURE if temperature else STATION_FILTER,
+        "filter": station_filter,
         "radius": "100000",
         "nearby_limit": "10",
     }
@@ -244,12 +244,14 @@ async def resolve_place(
     Prefers the nearest temperature-capable station, falling back to the nearest
     of any kind when none is in range so wind, rain and humidity still populate.
     """
-    details = await _fetch_details(session, "place", place_id, temperature=True)
+    details = await _fetch_details(
+        session, "place", place_id, station_filter=STATION_FILTER_TEMPERATURE
+    )
     if details is None:
         return None
     identifiers = identifiers_from_details(details)
     if identifiers.get("station") is None:
-        fallback = await _fetch_details(session, "place", place_id, temperature=False)
+        fallback = await _fetch_details(session, "place", place_id)
         if fallback is not None:
             identifiers = identifiers_from_details(fallback)
     return identifiers
@@ -260,26 +262,43 @@ async def resolve_stations(
 ) -> dict[str, Any] | None:
     """Return nearby stations flagged by temperature capability, for the picker.
 
-    Fetches the plain nearby list (every station type) and the temperature-filtered
-    list and merges them, so each candidate carries a ``temperature`` bool and the
-    list shows stations with no thermometer too. ``auto_station`` is the nearest
-    temperature-capable station - the default the integration picks on its own.
+    Fetches three lists concurrently: every station type, temperature-capable at any
+    elevation, and temperature-capable within the elevation band. Each candidate
+    carries a ``temperature`` bool from the capability list, so the asterisk means
+    "reports air temperature" regardless of elevation. ``auto_station`` comes from
+    the banded list - the default the integration picks on its own.
     """
-    plain, temperature = await asyncio.gather(
-        _fetch_details(session, "place", place_id, temperature=False),
-        _fetch_details(session, "place", place_id, temperature=True),
+    plain, capability, banded = await asyncio.gather(
+        _fetch_details(session, "place", place_id),
+        _fetch_details(
+            session, "place", place_id,
+            station_filter=STATION_FILTER_TEMPERATURE_CAPABILITY,
+        ),
+        _fetch_details(
+            session, "place", place_id, station_filter=STATION_FILTER_TEMPERATURE
+        ),
     )
-    if plain is None and temperature is None:
+    if plain is None and capability is None and banded is None:
         return None
 
-    temp_ids = identifiers_from_details(temperature) if temperature else {}
-    temperature_ids = {c["id"] for c in (temp_ids.get("nearby") or [])}
+    capability_src = identifiers_from_details(capability) if capability else {}
+    banded_src = identifiers_from_details(banded) if banded else {}
+    # Every station in either temperature query reports air temperature.
+    temperature_ids = {
+        c["id"]
+        for src in (capability_src, banded_src)
+        for c in (src.get("nearby") or [])
+    }
 
     candidates: list[dict[str, Any]] = []
     seen: set[str] = set()
-    # Plain list first (closest of any type), then any temperature-capable station
+    # Plain list first (closest of any type), then temperature-capable stations
     # beyond the plain cut-off so the auto default stays selectable.
-    for source in (identifiers_from_details(plain) if plain else {}, temp_ids):
+    for source in (
+        identifiers_from_details(plain) if plain else {},
+        capability_src,
+        banded_src,
+    ):
         for candidate in source.get("nearby") or []:
             if candidate["id"] in seen:
                 continue
@@ -287,7 +306,7 @@ async def resolve_stations(
             candidates.append({**candidate, "temperature": candidate["id"] in temperature_ids})
 
     candidates.sort(key=lambda c: c.get("distance") or 0)
-    return {"candidates": candidates, "auto_station": temp_ids.get("station")}
+    return {"candidates": candidates, "auto_station": banded_src.get("station")}
 
 
 async def resolve_coordinate(
@@ -319,7 +338,7 @@ async def resolve_coordinate(
     place_type = place.get("type") or "place"
     if place_id:
         details = await _fetch_details(
-            session, place_type, place_id, temperature=True
+            session, place_type, place_id, station_filter=STATION_FILTER_TEMPERATURE
         )
         if details is not None:
             upgraded = identifiers_from_details(details)
