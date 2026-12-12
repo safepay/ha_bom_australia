@@ -38,7 +38,7 @@
       },
       "station": {
         "title": "Choose Observation Station",
-        "description": "Pick the Bureau of Meteorology station that supplies observations for {location_name}. Nearby stations are listed nearest first; those marked * report air temperature. Keep Auto to always track the nearest station with temperature, or choose a specific one if it better represents your area.",
+        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature; keep Auto to track the nearest with one.",
         "data": {
           "station_id": "Observation station"
         }
@@ -152,7 +152,7 @@
       },
       "station": {
         "title": "Choose Observation Station",
-        "description": "Pick the Bureau of Meteorology station that supplies observations for {location_name}. Nearby stations are listed nearest first; those marked * report air temperature. Keep Auto to always track the nearest station with temperature, or choose a specific one if it better represents your area.",
+        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature; keep Auto to track the nearest with one.",
         "data": {
           "station_id": "Observation station"
         }
