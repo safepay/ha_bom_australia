@@ -38,7 +38,7 @@
       },
       "station": {
         "title": "Choose Observation Station",
-        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature; keep Auto to track the nearest with one.",
+        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature.",
         "data": {
           "station_id": "Observation station"
         }
@@ -152,7 +152,7 @@
       },
       "station": {
         "title": "Choose Observation Station",
-        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature; keep Auto to track the nearest with one.",
+        "description": "Choose the observation station for {location_name}, listed nearest first. Those marked * report air temperature.",
         "data": {
           "station_id": "Observation station"
         }
