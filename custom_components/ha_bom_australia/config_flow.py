@@ -37,6 +37,7 @@ from .const import (
     DOMAIN,
     FORECAST_DEFAULT_SENSORS,
     FORECAST_SENSOR_TYPES,
+    OBSERVATION_DEFAULT_OFF_SENSORS,
     OBSERVATION_SENSOR_TYPES,
     WARNING_TYPES,
 )
@@ -416,7 +417,10 @@ class ConfigFlow(_LocationSearchMixin, config_entries.ConfigFlow, domain=DOMAIN)
                 return await self.async_step_forecasts_monitored()
             return self.async_create_entry(title=self.location_name, data=self.data)
 
-        schema = {vol.Optional(s.key, default=True): bool for s in OBSERVATION_SENSOR_TYPES}
+        schema = {
+            vol.Optional(s.key, default=(s.key not in OBSERVATION_DEFAULT_OFF_SENSORS)): bool
+            for s in OBSERVATION_SENSOR_TYPES
+        }
         return self.async_show_form(
             step_id="observations_monitored", data_schema=vol.Schema(schema)
         )
@@ -576,7 +580,14 @@ class BomOptionsFlow(_LocationSearchMixin, config_entries.OptionsFlow):
             return self.async_create_entry(title=self.location_name, data=self.data)
 
         schema = {
-            vol.Optional(s.key, default=(s.key in current if current else True)): bool
+            vol.Optional(
+                s.key,
+                default=(
+                    s.key in current
+                    if current
+                    else s.key not in OBSERVATION_DEFAULT_OFF_SENSORS
+                ),
+            ): bool
             for s in OBSERVATION_SENSOR_TYPES
         }
         return self.async_show_form(
