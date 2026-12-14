@@ -5,11 +5,20 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.11.0+-blue.svg)](https://www.home-assistant.io/)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026)
 
+⭐ **Finding this useful? [Star the repo](https://github.com/safepay/ha_bom_australia) — it helps others discover it.**
+
 ### **This integration only supports locations within Australia.**
 
 A Home Assistant custom component that surfaces [Bureau of Meteorology (BOM)](http://www.bom.gov.au) weather data as a weather entity plus observation, forecast and warning entities.
 
 The BoM API is not meant to be accessed by third parties. For a fully supported API, see my [WillyWeather](https://github.com/safepay/willyweather-forecast-home-assistant) integration, or my [Google Weather](https://github.com/safepay/ha_google_weather) integration.
+
+## Main features
+
+- **Unified weather entity** — current conditions, 7-day daily and hourly forecasts in a single card-ready entity.
+- **Per-type warning sensors** — a separate binary sensor for each BOM warning (flood, fire weather, heatwave, severe thunderstorm, and more), each with phase, severity and timing attributes.
+- **Detailed rainfall** — totals since 9am and since midnight, plus rolling last-hour and last-10-minute falls.
+- **Flexible setup** — find your location by town or postcode, by map coordinate, or from Home Assistant's home location, and pick exactly which entities and sensors to create — all reconfigurable any time without re-adding the integration.
 
 ## Installation
 
@@ -62,6 +71,7 @@ New warning types added by a later release are off by default on existing instal
 
 - Current observations: temperature, humidity, wind, rainfall, and more
 - Calculated sensors: dew point (Magnus-Tetens), delta-T
+- **Rain Since Midnight**, **Rain Last Hour** and **Rain Last 10 Minutes** — finer-grained rainfall totals now available via the new BOM API (the last two on by default)
 - **Hours Until Rain** — hours to the next 3-hour forecast block expecting rain (≥20% chance and some amount); `0` if that block is under way
 - **Next Rain Amount** — the upper forecast rain amount (mm) for that block; attributes cover the whole rain event
 - Forecast points: min/max temperature, UV index, rain chance, fire danger, wind (peak daytime speed, gust and direction), and more
