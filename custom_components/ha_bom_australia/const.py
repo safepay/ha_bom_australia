@@ -121,6 +121,7 @@ ATTR_API_TEMP_FEELS_LIKE: Final = "temp_feels_like"
 ATTR_API_MAX_TEMP: Final = "max_temp"
 ATTR_API_MIN_TEMP: Final = "min_temp"
 ATTR_API_RAIN_SINCE_9AM: Final = "rain_since_9am"
+ATTR_API_RAIN_SINCE_MIDNIGHT: Final = "rain_since_midnight"
 ATTR_API_HUMIDITY: Final = "humidity"
 ATTR_API_PRESSURE: Final = "pressure"
 ATTR_API_PRESSURE_QNH: Final = "pressure_qnh"
@@ -301,6 +302,13 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         state_class=SensorStateClass.TOTAL_INCREASING,
     ),
     SensorEntityDescription(
+        key=ATTR_API_RAIN_SINCE_MIDNIGHT,
+        name="Rain Since Midnight",
+        native_unit_of_measurement=UnitOfLength.MILLIMETERS,
+        device_class=SensorDeviceClass.PRECIPITATION,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    SensorEntityDescription(
         key=ATTR_API_HOURS_UNTIL_RAIN,
         name="Hours Until Rain",
         native_unit_of_measurement=UnitOfTime.HOURS,
@@ -367,9 +375,11 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
-# Offered but unticked by default: only a few (mostly airport) stations report these.
+# Offered but unticked by default. Cloud base and visibility are instrument-gated
+# (only a few, mostly airport, stations report them). Rain since 9am is superseded:
+# BOM now leads with the since-midnight total, so new installs get that instead.
 OBSERVATION_DEFAULT_OFF_SENSORS: Final = frozenset(
-    {ATTR_API_CLOUD_BASE, ATTR_API_VISIBILITY}
+    {ATTR_API_CLOUD_BASE, ATTR_API_VISIBILITY, ATTR_API_RAIN_SINCE_9AM}
 )
 
 # Default-on forecast sensors: the fields the weather entity's daily forecast
