@@ -131,6 +131,9 @@ ATTR_API_WIND_SPEED_KNOT: Final = "wind_speed_knot"
 ATTR_API_WIND_DIRECTION: Final = "wind_direction"
 ATTR_API_GUST_SPEED_KILOMETRE: Final = "gust_speed_kilometre"
 ATTR_API_GUST_SPEED_KNOT: Final = "gust_speed_knot"
+# Forecast gust key: the daily/hourly builds name it differently from the
+# observation gust above.
+ATTR_API_WIND_GUST_SPEED_KILOMETRE: Final = "wind_gust_speed_kilometre"
 ATTR_API_DELTA_T: Final = "delta_t"
 ATTR_API_CONDITION: Final = "condition"
 # Chosen among the observations, but derived from the hourly forecast's
@@ -442,6 +445,28 @@ FORECAST_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         key=ATTR_API_FIRE_DANGER,
         name="Fire Danger",
         icon="mdi:fire",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_WIND_SPEED_KILOMETRE,
+        name="Forecast Wind Speed",
+        native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
+        device_class=SensorDeviceClass.WIND_SPEED,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:weather-windy",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_WIND_GUST_SPEED_KILOMETRE,
+        name="Forecast Wind Gust",
+        native_unit_of_measurement=UnitOfSpeed.KILOMETERS_PER_HOUR,
+        device_class=SensorDeviceClass.WIND_SPEED,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:weather-windy",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_WIND_DIRECTION,
+        name="Forecast Wind Direction",
+        native_unit_of_measurement=DEGREE,
+        icon="mdi:compass",
     ),
     SensorEntityDescription(
         key=ATTR_API_ASTRONOMICAL_SUNRISE_TIME,

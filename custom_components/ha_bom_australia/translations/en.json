@@ -124,6 +124,9 @@
           "rain_amount_range": "Rain Amount Range",
           "rain_chance": "Chance of Rain",
           "fire_danger": "Fire Danger",
+          "wind_speed_kilometre": "Forecast Wind Speed",
+          "wind_gust_speed_kilometre": "Forecast Wind Gust",
+          "wind_direction": "Forecast Wind Direction",
           "astronomical_sunrise_time": "Sunrise Time",
           "astronomical_sunset_time": "Sunset Time",
           "forecasts_days": "Number of Forecast Days (0-7)"
@@ -264,6 +267,9 @@
           "rain_amount_range": "Rain Amount Range",
           "rain_chance": "Chance of Rain",
           "fire_danger": "Fire Danger",
+          "wind_speed_kilometre": "Forecast Wind Speed",
+          "wind_gust_speed_kilometre": "Forecast Wind Gust",
+          "wind_direction": "Forecast Wind Direction",
           "astronomical_sunrise_time": "Sunrise Time",
           "astronomical_sunset_time": "Sunset Time",
           "forecasts_days": "Number of Forecast Days (0-7)"
