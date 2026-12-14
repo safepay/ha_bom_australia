@@ -312,7 +312,6 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     ),
     # Rolling-window totals: they fall back to 0 when rain stops, so MEASUREMENT
     # (not TOTAL_INCREASING, which would read each reset as a meter rollover).
-    # Default-off (see OBSERVATION_DEFAULT_OFF_SENSORS).
     SensorEntityDescription(
         key=ATTR_API_RAIN_LAST_HOUR,
         name="Rain Last Hour",
@@ -398,13 +397,7 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
 # (only a few, mostly airport, stations report them). Rain since 9am is superseded:
 # BOM now leads with the since-midnight total, so new installs get that instead.
 OBSERVATION_DEFAULT_OFF_SENSORS: Final = frozenset(
-    {
-        ATTR_API_CLOUD_BASE,
-        ATTR_API_VISIBILITY,
-        ATTR_API_RAIN_SINCE_9AM,
-        ATTR_API_RAIN_LAST_HOUR,
-        ATTR_API_RAIN_LAST_10MIN,
-    }
+    {ATTR_API_CLOUD_BASE, ATTR_API_VISIBILITY, ATTR_API_RAIN_SINCE_9AM}
 )
 
 # Default-on forecast sensors: the fields the weather entity's daily forecast
