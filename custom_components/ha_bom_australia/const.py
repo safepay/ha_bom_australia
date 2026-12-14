@@ -366,62 +366,35 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
+# Default-on forecast sensors: the fields the weather entity's daily forecast
+# can't express, plus rain max kept with its min/range. The remainder is off.
+FORECAST_DEFAULT_SENSORS: Final = frozenset(
+    {
+        ATTR_API_SHORT_TEXT,
+        ATTR_API_EXTENDED_TEXT,
+        ATTR_API_FIRE_DANGER,
+        ATTR_API_RAIN_AMOUNT_MIN,
+        ATTR_API_RAIN_AMOUNT_MAX,
+        ATTR_API_RAIN_AMOUNT_RANGE,
+        ATTR_API_UV_CATEGORY,
+        ATTR_API_UV_FORECAST,
+    }
+)
+
 FORECAST_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
+    # Created by default (see FORECAST_DEFAULT_SENSORS).
     SensorEntityDescription(
-        key=ATTR_API_TEMP_MAX,
-        name="Forecast Maximum Temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        icon="mdi:thermometer-high",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_TEMP_MIN,
-        name="Forecast Minimum Temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        icon="mdi:thermometer-low",
+        key=ATTR_API_SHORT_TEXT,
+        name="Short Summary Forecast",
     ),
     SensorEntityDescription(
         key=ATTR_API_EXTENDED_TEXT,
         name="Extended Forecast",
     ),
     SensorEntityDescription(
-        key=ATTR_API_ICON_DESCRIPTOR,
-        name="Icon Descriptor",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_MDI_ICON,
-        name="MDI Icon",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_SHORT_TEXT,
-        name="Short Summary Forecast",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_UV_CATEGORY,
-        name="UV Category",
-        icon="mdi:weather-sunny-alert",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_UV_MAX_INDEX,
-        name="UV Maximum Index",
-        icon="mdi:weather-sunny",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_UV_START_TIME,
-        name="UV Protection Start Time",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:clock-start",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_UV_END_TIME,
-        name="UV Protection End Time",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:clock-end",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_UV_FORECAST,
-        name="UV Forecast Summary",
+        key=ATTR_API_FIRE_DANGER,
+        name="Fire Danger",
+        icon="mdi:fire",
     ),
     SensorEntityDescription(
         key=ATTR_API_RAIN_AMOUNT_MIN,
@@ -443,15 +416,58 @@ FORECAST_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         icon="mdi:weather-rainy",
     ),
     SensorEntityDescription(
+        key=ATTR_API_UV_CATEGORY,
+        name="UV Category",
+        icon="mdi:weather-sunny-alert",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_UV_FORECAST,
+        name="UV Forecast Summary",
+    ),
+    # Offered but off by default: covered by the weather or sun entity, or niche.
+    SensorEntityDescription(
+        key=ATTR_API_UV_START_TIME,
+        name="UV Protection Start Time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:clock-start",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_UV_END_TIME,
+        name="UV Protection End Time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:clock-end",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_ASTRONOMICAL_SUNRISE_TIME,
+        name="Sunrise Time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:weather-sunset-up",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_ASTRONOMICAL_SUNSET_TIME,
+        name="Sunset Time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:weather-sunset-down",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_TEMP_MAX,
+        name="Forecast Maximum Temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        icon="mdi:thermometer-high",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_TEMP_MIN,
+        name="Forecast Minimum Temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        icon="mdi:thermometer-low",
+    ),
+    SensorEntityDescription(
         key=ATTR_API_RAIN_CHANCE,
         name="Rain Probability",
         native_unit_of_measurement=PERCENTAGE,
         icon="mdi:water-percent",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_FIRE_DANGER,
-        name="Fire Danger",
-        icon="mdi:fire",
     ),
     SensorEntityDescription(
         key=ATTR_API_WIND_SPEED_KILOMETRE,
@@ -476,16 +492,17 @@ FORECAST_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         icon="mdi:compass",
     ),
     SensorEntityDescription(
-        key=ATTR_API_ASTRONOMICAL_SUNRISE_TIME,
-        name="Sunrise Time",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:weather-sunset-up",
+        key=ATTR_API_UV_MAX_INDEX,
+        name="UV Maximum Index",
+        icon="mdi:weather-sunny",
     ),
     SensorEntityDescription(
-        key=ATTR_API_ASTRONOMICAL_SUNSET_TIME,
-        name="Sunset Time",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        icon="mdi:weather-sunset-down",
+        key=ATTR_API_ICON_DESCRIPTOR,
+        name="Icon Descriptor",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_MDI_ICON,
+        name="MDI Icon",
     ),
 )
 
