@@ -28,7 +28,7 @@ This is **not** a default integration; add it as a custom repository.
 
 1. Open the **Marketplace** in Home Assistant, then its three-dot menu, and choose **Custom repositories**.
 2. Add `https://github.com/safepay/ha_bom_australia` with category **Integration**.
-3. Install **BOM Australia**, then restart Home Assistant.
+3. Install **Bureau of Meteorology**, then restart Home Assistant.
 
 ### Manual
 
@@ -41,7 +41,7 @@ The directory name (`ha_bom_australia`) and default entity prefix (`bom_`) diffe
 ## Configuration
 
 1. Go to **Settings → Devices & Services** and click **+ Add Integration**.
-2. Search for **BOM Australia** (refresh the browser if it doesn't appear).
+2. Search for **Bureau of Meteorology** (refresh the browser if it doesn't appear).
 3. Enter a town name or Australian postcode (e.g. `Melbourne` or `3000`) and search.
 4. If more than one place matches, pick yours from the list.
 5. Confirm the entity prefix. The nearest forecast location and observation station are shown; some remote locations have forecasts and warnings only, with no observation station.
