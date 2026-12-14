@@ -280,22 +280,6 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key=ATTR_API_CLOUD_BASE,
-        name="Cloud Base",
-        native_unit_of_measurement=UnitOfLength.METERS,
-        device_class=SensorDeviceClass.DISTANCE,
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:weather-cloudy",
-    ),
-    SensorEntityDescription(
-        key=ATTR_API_VISIBILITY,
-        name="Visibility",
-        native_unit_of_measurement=UnitOfLength.KILOMETERS,
-        device_class=SensorDeviceClass.DISTANCE,
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:eye",
-    ),
-    SensorEntityDescription(
         key=ATTR_API_MAX_TEMP,
         name="Todays Observed Maximum Temperature",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -364,6 +348,28 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.WIND_SPEED,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    # Instrument-gated (see OBSERVATION_DEFAULT_OFF_SENSORS): listed last, off by default.
+    SensorEntityDescription(
+        key=ATTR_API_CLOUD_BASE,
+        name="Cloud Base",
+        native_unit_of_measurement=UnitOfLength.METERS,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:weather-cloudy",
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_VISIBILITY,
+        name="Visibility",
+        native_unit_of_measurement=UnitOfLength.KILOMETERS,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:eye",
+    ),
+)
+
+# Offered but unticked by default: only a few (mostly airport) stations report these.
+OBSERVATION_DEFAULT_OFF_SENSORS: Final = frozenset(
+    {ATTR_API_CLOUD_BASE, ATTR_API_VISIBILITY}
 )
 
 # Default-on forecast sensors: the fields the weather entity's daily forecast
