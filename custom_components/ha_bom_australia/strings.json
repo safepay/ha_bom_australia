@@ -64,6 +64,7 @@
         "description": "Choose which observational sensors you would like to create.",
         "data": {
           "condition": "Condition",
+          "fire_danger": "Fire Danger",
           "delta_t": "Delta T",
           "dew_point": "Dew Point",
           "gust_speed_kilometre": "Gust Speed",
@@ -207,6 +208,7 @@
         "description": "Choose which observational sensors you would like to create.",
         "data": {
           "condition": "Condition",
+          "fire_danger": "Fire Danger",
           "delta_t": "Delta T",
           "dew_point": "Dew Point",
           "gust_speed_kilometre": "Gust Speed",

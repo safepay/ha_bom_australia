@@ -223,6 +223,13 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         name="Condition",
         icon="mdi:weather-partly-cloudy",
     ),
+    # Today's (day 0) forecast rating as a single entity, like the condition
+    # sensor; the per-day fire_danger_0..3 forecast sensors are separate.
+    SensorEntityDescription(
+        key=ATTR_API_FIRE_DANGER,
+        name="Fire Danger",
+        icon="mdi:fire",
+    ),
     SensorEntityDescription(
         key=ATTR_API_DELTA_T,
         name="Delta T",
