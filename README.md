@@ -9,7 +9,7 @@
 
 A Home Assistant custom component that surfaces [Bureau of Meteorology (BOM)](http://www.bom.gov.au) weather data as a weather entity plus observation, forecast and warning entities.
 
-The BoM API is not meant to be accessed by third parties. For a fully supported (though not free) API, see my [WillyWeather](https://github.com/safepay/willyweather-forecast-home-assistant) integration.
+The BoM API is not meant to be accessed by third parties. For a fully supported API, see my [WillyWeather](https://github.com/safepay/willyweather-forecast-home-assistant) integration, or my [Google Weather](https://github.com/safepay/ha_google_weather) integration.
 
 ## Installation
 
