@@ -35,6 +35,7 @@ from .const import (
     CONF_WARNINGS_MONITORED,
     CONF_WEATHER_NAME,
     DOMAIN,
+    FORECAST_DEFAULT_SENSORS,
     FORECAST_SENSOR_TYPES,
     OBSERVATION_SENSOR_TYPES,
     WARNING_TYPES,
@@ -449,7 +450,10 @@ class ConfigFlow(_LocationSearchMixin, config_entries.ConfigFlow, domain=DOMAIN)
             self.data[CONF_FORECASTS_DAYS] = list(range(0, forecast_days + 1))
             return self.async_create_entry(title=self.location_name, data=self.data)
 
-        schema = {vol.Optional(s.key, default=True): bool for s in FORECAST_SENSOR_TYPES}
+        schema = {
+            vol.Optional(s.key, default=(s.key in FORECAST_DEFAULT_SENSORS)): bool
+            for s in FORECAST_SENSOR_TYPES
+        }
         schema[vol.Required(CONF_FORECASTS_DAYS, default=5)] = vol.All(
             vol.Coerce(int), vol.Range(min=0, max=7)
         )
@@ -616,7 +620,10 @@ class BomOptionsFlow(_LocationSearchMixin, config_entries.OptionsFlow):
             return self.async_create_entry(title=self.location_name, data=self.data)
 
         schema = {
-            vol.Optional(s.key, default=(s.key in current if current else True)): bool
+            vol.Optional(
+                s.key,
+                default=(s.key in current if current else s.key in FORECAST_DEFAULT_SENSORS),
+            ): bool
             for s in FORECAST_SENSOR_TYPES
         }
         schema[vol.Required(CONF_FORECASTS_DAYS, default=default_days)] = vol.All(
