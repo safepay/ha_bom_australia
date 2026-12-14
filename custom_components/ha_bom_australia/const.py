@@ -343,6 +343,7 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         name="Next Rain Amount",
         native_unit_of_measurement=UnitOfLength.MILLIMETERS,
         device_class=SensorDeviceClass.PRECIPITATION,
+        suggested_display_precision=1,
         icon="mdi:weather-pouring",
     ),
     SensorEntityDescription(
