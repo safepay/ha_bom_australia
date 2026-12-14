@@ -122,6 +122,8 @@ ATTR_API_MAX_TEMP: Final = "max_temp"
 ATTR_API_MIN_TEMP: Final = "min_temp"
 ATTR_API_RAIN_SINCE_9AM: Final = "rain_since_9am"
 ATTR_API_RAIN_SINCE_MIDNIGHT: Final = "rain_since_midnight"
+ATTR_API_RAIN_LAST_HOUR: Final = "rain_last_hour"
+ATTR_API_RAIN_LAST_10MIN: Final = "rain_last_10min"
 ATTR_API_HUMIDITY: Final = "humidity"
 ATTR_API_PRESSURE: Final = "pressure"
 ATTR_API_PRESSURE_QNH: Final = "pressure_qnh"
@@ -308,6 +310,23 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.PRECIPITATION,
         state_class=SensorStateClass.TOTAL_INCREASING,
     ),
+    # Rolling-window totals: they fall back to 0 when rain stops, so MEASUREMENT
+    # (not TOTAL_INCREASING, which would read each reset as a meter rollover).
+    # Default-off (see OBSERVATION_DEFAULT_OFF_SENSORS).
+    SensorEntityDescription(
+        key=ATTR_API_RAIN_LAST_HOUR,
+        name="Rain Last Hour",
+        native_unit_of_measurement=UnitOfLength.MILLIMETERS,
+        device_class=SensorDeviceClass.PRECIPITATION,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_RAIN_LAST_10MIN,
+        name="Rain Last 10 Minutes",
+        native_unit_of_measurement=UnitOfLength.MILLIMETERS,
+        device_class=SensorDeviceClass.PRECIPITATION,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
     SensorEntityDescription(
         key=ATTR_API_HOURS_UNTIL_RAIN,
         name="Hours Until Rain",
@@ -379,7 +398,13 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
 # (only a few, mostly airport, stations report them). Rain since 9am is superseded:
 # BOM now leads with the since-midnight total, so new installs get that instead.
 OBSERVATION_DEFAULT_OFF_SENSORS: Final = frozenset(
-    {ATTR_API_CLOUD_BASE, ATTR_API_VISIBILITY, ATTR_API_RAIN_SINCE_9AM}
+    {
+        ATTR_API_CLOUD_BASE,
+        ATTR_API_VISIBILITY,
+        ATTR_API_RAIN_SINCE_9AM,
+        ATTR_API_RAIN_LAST_HOUR,
+        ATTR_API_RAIN_LAST_10MIN,
+    }
 )
 
 # Default-on forecast sensors: the fields the weather entity's daily forecast

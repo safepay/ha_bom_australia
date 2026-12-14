@@ -264,6 +264,8 @@ def build_observations(
         "visibility": visibility,
         "rain_since_9am": _number(precip_block.get("since_0900lct_total_mm")),
         "rain_since_midnight": _number(precip_block.get("since_0000lct_total_mm")),
+        "rain_last_hour": _number(precip_block.get("1h_total_mm")),
+        "rain_last_10min": _number(precip_block.get("10min_total_mm")),
         "max_temp": {
             "value": _number(temp_block.get("dry_bulb_max_cel")),
             "time": temp_block.get("dry_bulb_max_time_utc"),
