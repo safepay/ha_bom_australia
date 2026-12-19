@@ -45,6 +45,7 @@ from .const import (
     ATTR_API_CONDITION,
     ATTR_API_FIRE_DANGER,
     ATTR_API_HOURS_UNTIL_RAIN,
+    ATTR_API_MOON_PHASE,
     ATTR_API_NEXT_RAIN_AMOUNT,
     LAST_UPDATED_SENSOR,
     MAX_NEAR_DAYS,
@@ -56,8 +57,10 @@ from .const import (
 )
 from .PyBoM.collector import Collector
 from .PyBoM.helpers import (
+    MOON_PHASE_ICONS,
     RainChunk,
     haversine_km,
+    moon_phase,
     parse_iso_datetime,
     rain_chunks,
     rain_event,
@@ -269,10 +272,29 @@ class ObservationSensor(SensorBase):
             return {}
         return data[0] if isinstance(data[0], dict) else {}
 
+    def _moon(self) -> dict[str, Any]:
+        """Return the Moon's phase for now (calculated, not from BOM)."""
+        return moon_phase(dt_util.utcnow())
+
+    @property
+    def icon(self) -> str | None:
+        """Return the icon, chosen from the phase for the moon sensor."""
+        if self.sensor_name == ATTR_API_MOON_PHASE:
+            return MOON_PHASE_ICONS.get(self.native_value, "mdi:moon-full")
+        return self.entity_description.icon
+
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes of the sensor."""
         attr: dict[str, Any] = {}
+
+        # Calculated, not a station reading: none of the metadata below applies.
+        if self.sensor_name == ATTR_API_MOON_PHASE:
+            moon = self._moon()
+            return {
+                "illumination": moon["illumination"],
+                "phase_fraction": moon["fraction"],
+            }
 
         tzinfo = self._timezone()
         if tzinfo is None:
@@ -327,6 +349,9 @@ class ObservationSensor(SensorBase):
 
         if self.sensor_name == ATTR_API_FIRE_DANGER:
             return self._today_forecast().get("fire_danger")
+
+        if self.sensor_name == ATTR_API_MOON_PHASE:
+            return self._moon()["phase"]
 
         value = self._observations().get(self.sensor_name)
         if value is None:

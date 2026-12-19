@@ -18,6 +18,8 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
+from .PyBoM.helpers import MOON_PHASES
+
 ATTRIBUTION: Final = "Data provided by the Australian Bureau of Meteorology"
 SHORT_ATTRIBUTION: Final = "Australian Bureau of Meteorology"
 # Base model, shown under each device's name. An entry has four devices, so each
@@ -143,6 +145,8 @@ ATTR_API_CONDITION: Final = "condition"
 # 3-hourly rain blocks (see PyBoM.helpers.rain_chunks).
 ATTR_API_HOURS_UNTIL_RAIN: Final = "hours_until_rain"
 ATTR_API_NEXT_RAIN_AMOUNT: Final = "next_rain_amount"
+# Calculated locally; BOM returns no moon phase. See PyBoM.helpers.moon_phase.
+ATTR_API_MOON_PHASE: Final = "moon_phase"
 
 ATTR_API_TEMP_MAX: Final = "temp_max"
 ATTR_API_TEMP_MIN: Final = "temp_min"
@@ -378,6 +382,17 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfSpeed.KNOTS,
         device_class=SensorDeviceClass.WIND_SPEED,
         state_class=SensorStateClass.MEASUREMENT,
+    ),
+    # Enum states match Home Assistant's own moon integration, so its consumers
+    # (e.g. the platinum weather card) read it unchanged. Icon chosen per phase
+    # in sensor.py.
+    SensorEntityDescription(
+        key=ATTR_API_MOON_PHASE,
+        name="Moon Phase",
+        icon="mdi:moon-full",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(MOON_PHASES),
+        translation_key="moon_phase",
     ),
     # Instrument-gated (see OBSERVATION_DEFAULT_OFF_SENSORS): listed last, off by default.
     SensorEntityDescription(

@@ -610,7 +610,8 @@ curl 'https://api.bom.gov.au/apikey/v1/forecasts/astro/151.2/-33.85'
 }
 ```
 
-No moon phase or civil twilight is returned.
+No moon phase or civil twilight is returned. The Moon Phase sensor is therefore
+calculated locally (`PyBoM.helpers.moon_phase`), not fetched.
 
 ### 4.7 Tides
 
