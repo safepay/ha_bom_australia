@@ -70,7 +70,8 @@ New warning types added by a later release are off by default on existing instal
 ### Observation and forecast sensors
 
 - Current observations: temperature, humidity, wind, rainfall, and more
-- Calculated sensors: dew point (Magnus-Tetens), delta-T
+- Calculated sensors: dew point (Magnus-Tetens), delta-T, moon phase
+- **Moon Phase** — calculated locally, using Home Assistant's moon-integration states (so cards read it directly); illumination % as an attribute
 - **Rain Since Midnight**, **Rain Last Hour** and **Rain Last 10 Minutes** — finer-grained rainfall totals now available via the new BOM API (the last two on by default)
 - **Hours Until Rain** — hours to the next 3-hour forecast block expecting rain (≥20% chance and some amount); `0` if that block is under way
 - **Next Rain Amount** — the upper forecast rain amount (mm) for that block; attributes cover the whole rain event

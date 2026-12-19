@@ -156,6 +156,106 @@ def rain_event(chunks: list[RainChunk], threshold: int | float) -> list[RainChun
     return event
 
 
+_SYNODIC_MONTH = 29.530588853  # days, new moon to new moon
+# Each principal phase (new/quarter/full) is named within half a day of its
+# exact moment, so it gets a day of its own rather than an instant.
+_PRINCIPAL_WINDOW = 0.5 / _SYNODIC_MONTH
+
+# Snake_case states matching Home Assistant's moon integration verbatim.
+MOON_PHASE_NEW = "new_moon"
+MOON_PHASE_WAXING_CRESCENT = "waxing_crescent"
+MOON_PHASE_FIRST_QUARTER = "first_quarter"
+MOON_PHASE_WAXING_GIBBOUS = "waxing_gibbous"
+MOON_PHASE_FULL = "full_moon"
+MOON_PHASE_WANING_GIBBOUS = "waning_gibbous"
+MOON_PHASE_LAST_QUARTER = "last_quarter"
+MOON_PHASE_WANING_CRESCENT = "waning_crescent"
+
+MOON_PHASES = (
+    MOON_PHASE_NEW,
+    MOON_PHASE_WAXING_CRESCENT,
+    MOON_PHASE_FIRST_QUARTER,
+    MOON_PHASE_WAXING_GIBBOUS,
+    MOON_PHASE_FULL,
+    MOON_PHASE_WANING_GIBBOUS,
+    MOON_PHASE_LAST_QUARTER,
+    MOON_PHASE_WANING_CRESCENT,
+)
+MOON_PHASE_ICONS = {
+    MOON_PHASE_NEW: "mdi:moon-new",
+    MOON_PHASE_WAXING_CRESCENT: "mdi:moon-waxing-crescent",
+    MOON_PHASE_FIRST_QUARTER: "mdi:moon-first-quarter",
+    MOON_PHASE_WAXING_GIBBOUS: "mdi:moon-waxing-gibbous",
+    MOON_PHASE_FULL: "mdi:moon-full",
+    MOON_PHASE_WANING_GIBBOUS: "mdi:moon-waning-gibbous",
+    MOON_PHASE_LAST_QUARTER: "mdi:moon-last-quarter",
+    MOON_PHASE_WANING_CRESCENT: "mdi:moon-waning-crescent",
+}
+
+
+def _julian_day(moment: datetime) -> float:
+    """Return the Julian Day for a timezone-aware instant."""
+    return moment.timestamp() / 86400.0 + 2440587.5
+
+
+def _solar_elongation(moment: datetime) -> float:
+    """Return the Moon's elongation from the Sun in degrees, 0 (new) to 360.
+
+    Meeus (ch. 47/48) mean elongation plus the four largest periodic terms;
+    180 degrees is full moon, and the value rises through the lunation so it
+    doubles as the waxing/waning marker.
+    """
+    t = (_julian_day(moment) - 2451545.0) / 36525.0
+    d = math.radians((297.8501921 + 445267.1114034 * t) % 360.0)
+    m = math.radians((357.5291092 + 35999.0502909 * t) % 360.0)  # Sun mean anomaly
+    m_prime = math.radians((134.9633964 + 477198.8675055 * t) % 360.0)  # Moon mean anomaly
+    elongation = (
+        math.degrees(d)
+        + 6.289 * math.sin(m_prime)
+        - 2.100 * math.sin(m)
+        + 1.274 * math.sin(2 * d - m_prime)
+        + 0.658 * math.sin(2 * d)
+    )
+    return elongation % 360.0
+
+
+def _phase_name(fraction: float) -> str:
+    """Name the phase for a position in the lunation, 0 (new) to 1 (next new)."""
+    f = fraction % 1.0
+    if f < _PRINCIPAL_WINDOW or f > 1 - _PRINCIPAL_WINDOW:
+        return MOON_PHASE_NEW
+    if abs(f - 0.25) < _PRINCIPAL_WINDOW:
+        return MOON_PHASE_FIRST_QUARTER
+    if abs(f - 0.5) < _PRINCIPAL_WINDOW:
+        return MOON_PHASE_FULL
+    if abs(f - 0.75) < _PRINCIPAL_WINDOW:
+        return MOON_PHASE_LAST_QUARTER
+    if f < 0.25:
+        return MOON_PHASE_WAXING_CRESCENT
+    if f < 0.5:
+        return MOON_PHASE_WAXING_GIBBOUS
+    if f < 0.75:
+        return MOON_PHASE_WANING_GIBBOUS
+    return MOON_PHASE_WANING_CRESCENT
+
+
+def moon_phase(moment: datetime) -> dict[str, Any]:
+    """Return the Moon's phase for an instant: name, illumination and position.
+
+    ``phase`` is a :data:`MOON_PHASES` token, ``illumination`` the lit fraction
+    of the disc as a 0-100 percent, ``fraction`` the position in the lunation
+    (0 new, 0.5 full). Near enough the same worldwide, so no location is taken.
+    """
+    elongation = _solar_elongation(moment)
+    illumination = (1 - math.cos(math.radians(elongation))) / 2
+    fraction = elongation / 360.0
+    return {
+        "phase": _phase_name(fraction),
+        "illumination": round(illumination * 100),
+        "fraction": round(fraction, 4),
+    }
+
+
 def parse_iso_datetime(value: Any) -> datetime:
     """Parse an ISO 8601 timestamp, defaulting to UTC when no offset is given.
 

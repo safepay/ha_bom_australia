@@ -86,7 +86,8 @@
           "temp_feels_like": "Feels Like Temperature",
           "wind_direction": "Wind Direction",
           "wind_speed_kilometre": "Wind Speed",
-          "wind_speed_knot": "Wind Speed (Knots)"
+          "wind_speed_knot": "Wind Speed (Knots)",
+          "moon_phase": "Moon Phase"
         }
       },
       "warnings_monitored": {
@@ -233,7 +234,8 @@
           "temp_feels_like": "Feels Like Temperature",
           "wind_direction": "Wind Direction",
           "wind_speed_kilometre": "Wind Speed",
-          "wind_speed_knot": "Wind Speed (Knots)"
+          "wind_speed_knot": "Wind Speed (Knots)",
+          "moon_phase": "Moon Phase"
         }
       },
       "warnings_monitored": {
@@ -295,6 +297,22 @@
     "reconfigure_required": {
       "title": "BOM {name}: reconfigure to restore observations",
       "description": "The Bureau of Meteorology has retired the old weather API, and this location was set up on it. Forecasts and warnings have switched to the new API automatically, but observations and fire danger need the location to be re-selected. Open the integration's options and choose your town again to restore them."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "moon_phase": {
+        "state": {
+          "new_moon": "New moon",
+          "waxing_crescent": "Waxing crescent",
+          "first_quarter": "First quarter",
+          "waxing_gibbous": "Waxing gibbous",
+          "full_moon": "Full moon",
+          "waning_gibbous": "Waning gibbous",
+          "last_quarter": "Last quarter",
+          "waning_crescent": "Waning crescent"
+        }
+      }
     }
   }
 }
