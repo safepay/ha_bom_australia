@@ -847,6 +847,47 @@ State-level aacs used by the site's warnings page: `NSW_FA001`, `VIC_FA001`,
 `QLD_FA001`, `WA_FA001`, `SA_FA001`, `TAS_FA001`, `NT_FA001`, `NSW_PW017` (ACT),
 `AAT_FA001` (Antarctic), `MI_TW001` (Macquarie Island).
 
+#### 6.1.1 Warning `type` codes
+
+The response `type` (and the detail endpoint's `ref.sub_service`) is a stable
+three-letter product-class code, **not** the old geohash API's snake_case name.
+The full list is Table 6 (`<sub-service>`) of BOM's *Spatial Data User Guide*
+(`www.bom.gov.au/catalogue/Bureau_of_Meteorology_spatial_data_user_guide.pdf`).
+The codes the integration maps to a dedicated binary sensor:
+
+| Code | Warning |
+|---|---|
+| `WFT` | Flood Watch |
+| `WFL` | Flood Warning |
+| `WST` | Severe Thunderstorm Warning |
+| `WSW` | Severe Weather Warning |
+| `WMS` | Marine Wind Warning (Summary) |
+| `WHS` | Hazardous Surf Warning |
+| `WHW` | Heatwave Warning |
+| `WFR` | Frost Warning |
+| `WBU` | Bushwalkers Alert |
+| `WFW` | Fire Weather Warning |
+| `WTC` | Tropical Cyclone Warning |
+| `WRW` | Road Weather Alert |
+| `WSG` | Sheep Graziers Warning |
+
+Other `<sub-service>` codes exist with no dedicated sensor (`WCW` coastal waters,
+`WCH` coastal hazard, `WOW` ocean wind, `WSI` storm tide, `WSM` significant
+meteorological hazard, `WTW` tsunami, `WAE` aerodrome); they still appear in the
+main warnings sensor. `build_warnings` maps the code to the sensor key and falls
+back to slugifying the title when a code is unmapped, so a new type still lights
+its sensor if its title follows the usual wording.
+
+Note the `warning_type` *query* parameter (§6.1) uses a different, longer form —
+the site polls `warning_type=WTCWW&warning_type=WOW` — whereas the response
+`type` field for a tropical-cyclone warning is `WTC`.
+
+The `issue_datetime`/product `<phase>` vocabulary (Table 8, §9.6 of the same
+guide) is `NEW`, `REN` (renewal), `UPD` (update), `UGD` (upgrade), `DGD`
+(downgrade), `CAN` (cancellation), `FIN` (final). `/warnings/list` does not carry
+these codes directly; it reports `issue_type` (`"Alert"`/`"Update"`) and a
+`severity_code` list, with a cancellation signalled by `"CAN"` in that list.
+
 ### 6.2 Count
 
 ```
