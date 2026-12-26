@@ -870,13 +870,22 @@ The codes the integration maps to a dedicated binary sensor:
 | `WTC` | Tropical Cyclone Warning |
 | `WRW` | Road Weather Alert |
 | `WSG` | Sheep Graziers Warning |
+| `WCH` | Coastal Hazard Warning |
+| `WCW` | Coastal Waters Warning |
+| `WOW` | Ocean Wind Warning |
+| `WSI` | Storm Tide Advice |
+| `WSM` | Significant Meteorological Hazard |
+| `WTW` | Tsunami Warning |
+| `WAE` | Aerodrome Warning |
 
-Other `<sub-service>` codes exist with no dedicated sensor (`WCW` coastal waters,
-`WCH` coastal hazard, `WOW` ocean wind, `WSI` storm tide, `WSM` significant
-meteorological hazard, `WTW` tsunami, `WAE` aerodrome); they still appear in the
-main warnings sensor. `build_warnings` maps the code to the sensor key and falls
-back to slugifying the title when a code is unmapped, so a new type still lights
-its sensor if its title follows the usual wording.
+This is the complete set of Table 6 warning (`W*`) `<sub-service>` codes, so
+every warning BOM issues now matches a dedicated binary sensor. `build_warnings`
+maps the code to the sensor key via `WARNING_TYPE_CODES`; for any future or
+unknown code it falls back to slugifying the title, so a new type still lights a
+sensor if its title follows the usual wording. (That fallback currently slugs the
+raw title including any `<p>` markup — see issue #118 — but no mapped code reaches
+it.) The non-warning Table 6 codes (`A*` advices, `F*` forecasts) are not
+returned by `warnings/list`.
 
 Note the `warning_type` *query* parameter (§6.1) uses a different, longer form —
 the site polls `warning_type=WTCWW&warning_type=WOW` — whereas the response
